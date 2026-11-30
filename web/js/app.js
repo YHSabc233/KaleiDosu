@@ -65,7 +65,7 @@
         // ================== 更新日志与系统 ==================
         async function showChangelog() {
             try {
-                const res = await fetch('./changelog.json');
+                const res = await fetch('./changelog.json?v=' + APP_VERSION);
                 if (!res.ok) throw new Error();
                 const data = await res.json();
                 const entries = data.entries || [];
@@ -103,7 +103,7 @@
 
         async function checkForUpdates() {
             try {
-                const res = await fetch('./changelog.json');
+                const res = await fetch('./changelog.json?v=' + APP_VERSION);
                 if (!res.ok) return;
                 const data = await res.json(), latest = data.latest, stored = localStorage.getItem('osu_changelog_version');
                 const e0 = (data.entries || [])[0];
@@ -684,7 +684,7 @@ syncSoundBtn();   // 设置变化后同步按钮状态
 
         function openQrPanel() {
             const panel = document.getElementById('qr-panel');
-            const url = new URL('./apk/kaleidosu-latest.apk', location.href).href;
+            const url = new URL('./apk/' + ((apkInfo && apkInfo.file) || 'kaleidosu-latest.apk') + '?v=' + APP_VERSION, location.href).href;
             document.getElementById('qrUrl').value = url;
             const dl = document.getElementById('qrDownload');
             if (dl) dl.href = url;
@@ -745,7 +745,7 @@ syncSoundBtn();   // 设置变化后同步按钮状态
                 .then(j => {
                     if (!j || !j.version) return;
                     apkInfo = j;
-                    btn.href = './apk/' + (j.file || 'kaleidosu-latest.apk');
+                    btn.href = './apk/' + (j.file || 'kaleidosu-latest.apk') + '?v=' + APP_VERSION;
                     btn.title = '安卓版 v' + j.version + ' · ' + (j.size / 1048576).toFixed(1) + ' MB'
                         + (j.sha256 ? '\nSHA-256: ' + j.sha256 : '');
                     document.getElementById('abApkVer').textContent = 'v' + j.version + ' · ' + (j.size / 1048576).toFixed(1) + ' MB';

@@ -1,4 +1,5 @@
 /* 核心：DOM 缓存、常量、自定义下拉、全局状态、通用工具 */
+const APP_VERSION = '0.9.20';   // 发布时与 index.html 的 ?v= 同步修改
         // ================== DOM 元素缓存 ==================
         const els = {
             canvas: document.getElementById('gameCanvas'),
