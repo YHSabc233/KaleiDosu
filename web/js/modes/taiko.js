@@ -65,7 +65,8 @@ function parseTaikoText(text) {
 
     map.hitObjects.sort(function (a, b) { return a.timeMs - b.timeMs; });
     applySliderTiming(map);
-    map.starRating = 0;
+    try { map.starRating = Math.max(0, Math.round(taikoStarRating(map) * 100) / 100); }
+    catch (e) { map.starRating = 0; }
     delete map.rawHitObjects;
     return map;
 }
@@ -128,7 +129,7 @@ function taikoStats(map) {
         difficultyLabel: 'AR / OD / HP',
         difficultyText: `${d.ApproachRate ?? '-'} / ${d.OverallDifficulty ?? '-'} / ${d.HPDrainRate ?? '-'}`,
         objectTypesLabel: '滚奏 / 气球',
-        starRating: 0
+        starRating: map.starRating || 0
     };
 }
 

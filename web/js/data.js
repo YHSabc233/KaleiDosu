@@ -123,7 +123,7 @@
         }
         function dlHitView() {
             const all = document.getElementById('dlAllMode').checked;
-            return dlSearchHits.filter(s => all || (s.ChildrenBeatmaps || []).some(b => b.Mode === 0 || b.Mode === 1));
+            return dlSearchHits.filter(s => all || (s.ChildrenBeatmaps || []).some(b => b.Mode === 0 || b.Mode === 1 || b.Mode === 2 || b.Mode === 3));
         }
         function dlModeLabel(set) {
             const ms = [...new Set((set.ChildrenBeatmaps || []).map(b => b.Mode))].sort();
@@ -150,7 +150,7 @@
             list.innerHTML = '';
             if (!dlSearchView.length) {
                 dlNoneRow(dlSearchHits.length
-                    ? '这些谱面没有当前已适配模式（osu!standard / taiko）。勾选「显示全部模式」可查看其他模式。'
+                    ? '这些谱面没有当前已适配模式（osu!standard / taiko / catch / mania）。勾选「显示全部模式」可查看其他模式。'
                     : '没找到匹配的谱面。换个关键词，或直接填 ID。');
                 dlSetSearchState(dlSearchHits.length ? '0 条已适配模式' : '没找到');
                 return;
@@ -179,7 +179,7 @@
                 const tags = document.createElement('div');
                 tags.className = 'dl-s-tags';
                 const mode = document.createElement('span');
-                mode.className = 'dl-s-mode' + ((s.ChildrenBeatmaps || []).some(b => b.Mode === 0 || b.Mode === 1) ? '' : ' other');
+                mode.className = 'dl-s-mode' + ((s.ChildrenBeatmaps || []).some(b => b.Mode === 0 || b.Mode === 1 || b.Mode === 2 || b.Mode === 3) ? '' : ' other');
                 mode.textContent = dlModeLabel(s);
                 const star = document.createElement('span'); star.textContent = dlStarRange(s);
                 const date = document.createElement('span'); date.textContent = (s.LastUpdate || s.ApprovedDate || '').slice(0, 10);
@@ -239,10 +239,10 @@
             const label = ((s.Artist || '') + ' - ' + (s.Title || '')).trim();
             const short = label.length > 16 ? label.slice(0, 16) + '…' : label;
             setDlBtn('idle', '下载：' + short, null, false);
-            const hasSupported = (s.ChildrenBeatmaps || []).some(b => b.Mode === 0 || b.Mode === 1);
+            const hasSupported = (s.ChildrenBeatmaps || []).some(b => b.Mode === 0 || b.Mode === 1 || b.Mode === 2 || b.Mode === 3);
             setDlTip(hasSupported
                 ? '已选中「' + label + '」。列表保持展开可改选；点上面的按钮开始下载。'
-                : '已选中「' + label + '」，但没有当前已适配的 osu!standard / taiko 难度。', !hasSupported);
+                : '已选中「' + label + '」，但没有当前已适配的 osu!standard / taiko / catch / mania 难度。', !hasSupported);
         }
         function dlOnSearchInput() {
             if (dlBusy) return;

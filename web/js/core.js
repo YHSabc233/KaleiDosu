@@ -1,5 +1,5 @@
 /* 核心：DOM 缓存、常量、自定义下拉、全局状态、通用工具 */
-const APP_VERSION = '0.9.20';   // 发布时与 index.html 的 ?v= 同步修改
+const APP_VERSION = '0.9.25';   // 发布时与 index.html 的 ?v= 同步修改
         // ================== DOM 元素缓存 ==================
         const els = {
             canvas: document.getElementById('gameCanvas'),
@@ -102,10 +102,41 @@ const APP_VERSION = '0.9.20';   // 发布时与 index.html 的 ?v= 同步修改
                 syncCSel(sel);
             });
         }
+        const CSEL_MODE_ICON = { 0: 'std', 1: 'taiko', 2: 'catch', 3: 'mania' };
+        function cselModeIcon(mode) {
+            const key = CSEL_MODE_ICON[mode];
+            if (!key) return null;
+            const img = document.createElement('img');
+            img.className = 'csel-icon';
+            img.src = './img/modes/' + key + '.svg';
+            img.alt = '';
+            img.draggable = false;
+            return img;
+        }
+        function cselModeRow(opt, withVersion) {
+            const icon = cselModeIcon(opt.dataset.mode);
+            const t = document.createElement('span');
+            t.className = 'csel-opt-t';
+            t.textContent = opt.dataset.title || opt.textContent.trim();
+            const right = document.createElement('span');
+            right.className = 'csel-opt-r';
+            if (icon) right.appendChild(icon);
+            const sc = document.createElement('span');
+            sc.className = 'csel-opt-s';
+            sc.textContent = opt.dataset.star || '—';
+            right.appendChild(sc);
+            return [t, right];
+        }
         function syncCSel(sel) {
             const api = cselAll.find(a => a.sel === sel); if (!api) return;
             const o = sel.options[sel.selectedIndex];
-            api.txt.textContent = o ? o.textContent.trim() : '—';
+            api.txt.textContent = '';
+            if (o && o.dataset && o.dataset.mode !== undefined && o.dataset.mode !== '') {
+                const row = cselModeRow(o);
+                api.txt.append(row[0], row[1]);
+            } else {
+                api.txt.textContent = o ? o.textContent.trim() : '—';
+            }
             api.txt.classList.toggle('ph', !sel.value);
             api.btn.disabled = !!sel.disabled;
         }
@@ -119,15 +150,20 @@ const APP_VERSION = '0.9.20';   // 发布时与 index.html 的 ?v= 同步修改
                 const d = document.createElement('div');
                 d.className = 'csel-opt' + (i === api.sel.selectedIndex ? ' on' : '');
                 d.dataset.v = o.value; d.setAttribute('role', 'option');
-                const raw = o.textContent.trim();
-                const m = raw.match(/^(.*?)\s*\(([^()]*★)\)$/);   // 末尾的 (x.xx★) 单独成栏、右对齐
-                if (m && m[1]) {
-                    const t = document.createElement('span'); t.className = 'csel-opt-t'; t.textContent = m[1];
-                    const sc = document.createElement('span'); sc.className = 'csel-opt-s'; sc.textContent = m[2];
-                    d.append(t, sc);
+                if (o.dataset && o.dataset.mode !== undefined && o.dataset.mode !== '') {
+                    const row = cselModeRow(o);
+                    d.append(row[0], row[1]);
                 } else {
-                    const t = document.createElement('span'); t.className = 'csel-opt-t'; t.textContent = raw;
-                    d.appendChild(t);
+                    const raw = o.textContent.trim();
+                    const m = raw.match(/^(.*?)\s*\(([^()]*★)\)$/);   // 末尾的 (x.xx★) 单独成栏、右对齐
+                    if (m && m[1]) {
+                        const t = document.createElement('span'); t.className = 'csel-opt-t'; t.textContent = m[1];
+                        const sc = document.createElement('span'); sc.className = 'csel-opt-s'; sc.textContent = m[2];
+                        d.append(t, sc);
+                    } else {
+                        const t = document.createElement('span'); t.className = 'csel-opt-t'; t.textContent = raw;
+                        d.appendChild(t);
+                    }
                 }
                 api.menu.appendChild(d);
             });

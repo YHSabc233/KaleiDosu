@@ -311,3 +311,8 @@ button:disabled{opacity:.35!important}
 #pureBtn{border-radius:0!important}
 
 #diffSelect{display:none!important}
+
+/* 难度下拉：模式图标 + 星级靠右 */
+.csel-txt{display:flex;align-items:center;gap:8px}
+.csel-opt-r{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px}
+.csel-icon{width:16px;height:16px;display:block;flex:0 0 auto}

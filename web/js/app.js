@@ -148,7 +148,7 @@
                 dlActiveIdx = 0;
                 dlRenderSearch();
                 setDlTip(e.target.checked
-                    ? '已显示全部模式；osu!standard / taiko 可播放，catch / mania 暂未适配，请看清模式标签。'
+                    ? '已显示全部模式；四种模式均可播放，请看清模式标签。'
                     : '', e.target.checked);
             });
             document.getElementById('dlInput').addEventListener('keydown', e => {

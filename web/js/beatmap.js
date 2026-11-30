@@ -1229,7 +1229,7 @@ function calcStar(map, clockRate) {
                     }
                 }
                 
-                if (beatmapFiles.length === 0) { showModal('错误', '压缩包内没有当前已适配模式（osu!standard / taiko）的谱面。', [{ label: '确定' }]); updateStatus("加载失败"); return; }
+                if (beatmapFiles.length === 0) { showModal('错误', '压缩包内没有当前已适配模式（osu!standard / taiko / catch / mania）的谱面。', [{ label: '确定' }]); updateStatus("加载失败"); return; }
                 const skippedSummary = skipped ? `；跳过未适配 Mode ${Array.from(skippedModes).join(', ')}` : '';
                 
                 beatmapFiles.sort((a, b) => (a.mode - b.mode) || ((a.starRating || 0) - (b.starRating || 0)));
@@ -1240,11 +1240,12 @@ function calcStar(map, clockRate) {
                     const opt = document.createElement('option'); opt.value = idx;
                     const rawTitle = map.metadata.TitleUnicode || map.metadata.Title || '未知曲目';
                     const version = map.metadata.Version || '难度';
-                    const mode = getModeForMap(map);
-                    const modeLabel = mode ? mode.label : `Mode ${map.mode}`;
-                    const star = map.starRating ? `(${map.starRating.toFixed(2)}★)` : '';
+                    const starText = map.starRating > 0 ? map.starRating.toFixed(2) + '★' : '—';
                     const displayTitle = rawTitle.length > 15 ? rawTitle.substring(0, 15) + '...' : rawTitle;
-                    opt.textContent = `${displayTitle} [${version} · ${modeLabel}] ${star}`;
+                    opt.textContent = `${displayTitle} [${version}] ${starText}`;
+                    opt.dataset.mode = String(map.mode);
+                    opt.dataset.title = `${displayTitle} [${version}]`;
+                    opt.dataset.star = starText;
                     select.appendChild(opt);
                 });
                 select.selectedIndex = 0; updateStatus(`加载成功！共 ${beatmapFiles.length} 个难度${skippedSummary}`);
