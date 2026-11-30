@@ -544,6 +544,7 @@
 body.ui-drawer #uiScrim{opacity:1;pointer-events:auto}
 
 #dl-panel,#ab-panel,#changelog-panel,#sharelinks-panel,#share-panel,#qr-panel,#results-panel,#storage-panel{z-index:2100!important}
+#modal-panel{z-index:4000!important}
 
 /* 主按钮别被全局 button 规则吃掉强调色 */
 #dl-panel .dl-btn{background:var(--acc)!important;border:1px solid var(--acc)!important;color:#26101a!important}

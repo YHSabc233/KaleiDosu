@@ -11,15 +11,7 @@
             const segs = slider.points.length - 1, target = Math.min(segs - 1, Math.floor(ratio * segs)), t = ratio * segs - target;
             return { x: slider.points[target].x + (slider.points[target + 1].x - slider.points[target].x) * t, y: slider.points[target].y + (slider.points[target + 1].y - slider.points[target].y) * t };
         }
-// 无判定：物件走完即标记，跳转越过也算
-        function passObject(c, now) {
-            c.status = 'hit'; c.fadeOutStartTime = now;
-            if (!c.soundQueued) playHitFeedbackSound(c.hitSound);
-            combo++;
-            comboPopAt = now;
-            addHitBurstAnimation(c.x || 256, c.y || 192, comboColorOf(c), now);
-        }
-        
+
         // ================== 音频合成 ==================
         // 一个短音：波形 + 起止频率 + 音量包络；打击音和滑条音都走这里
         function synthTone(opt) {
@@ -242,7 +234,7 @@
             pixiScreen.addChild(pixiBreakDim, pixiKiai, pixiCursor, pixiCombo, pixiProgress, pixiPerf);
 
             stage.addChild(pixiBgFill, pixiBgSprite, pixiBgDim, pixiWorld, pixiScreen);
-            layoutPixi(pixiApp.renderer.width, pixiApp.renderer.height);
+            layoutCurrentMode(pixiApp.renderer.width, pixiApp.renderer.height);
             els.canvas.addEventListener('webglcontextlost', (e) => {
                 e.preventDefault();
                 pixiFail('WebGL 上下文丢失（设备/浏览器不支持或显存不足）');
@@ -480,8 +472,12 @@
             return { cont, prog, count, o };
         }
 
-        function buildPixiScene() {
+        function buildOsuScene() {
             if (!currentMap || !pixiObjLayer) return;
+            // taiko 可能把屏外节点暂时移出 display tree；切回 standard 时也释放这些缓存。
+            for (const node of pixiNodes) {
+                if (node && node.cont && !node.cont.parent) { try { node.cont.destroy({ children: true }); } catch (e) {} }
+            }
             pixiObjLayer.removeChildren().forEach(c => c.destroy({ children: true }));
             pixiBurstLayer.removeChildren().forEach(c => c.destroy());
             clearHitBursts();
@@ -575,20 +571,9 @@
             }
         }
 
-        function renderScene(now) {
-            if (!pixiApp) return;
-            const w = pixiApp.renderer.width, h = pixiApp.renderer.height;
+        function renderPixiBackground(w, h) {
             const showVid = els.videoEnable.checked;
             const dim = parseFloat(els.bgDim.value);
-
-            let kiaiNow = false;
-            if (currentMap && currentMap.kiai) {
-                for (const k of currentMap.kiai) { if (now >= k.start && now < k.end) { kiaiNow = true; break; } }
-            }
-            const kiaiBadge = document.getElementById('kiai-badge');
-            if (kiaiBadge) kiaiBadge.style.display = (kiaiNow && !pureMode) ? 'inline-flex' : 'none';
-
-            pixiWorld.visible = true; pixiScreen.visible = true;
             if (showVid && videoBlobUrl) {
                 els.bgVideo.style.opacity = 1 - dim;
                 pixiBgFill.visible = false; pixiBgSprite.visible = false;
@@ -611,7 +596,21 @@
                 pixiBgSprite.visible = false; pixiBgFill.visible = true;
                 pixiBgDim.alpha = 0;
             }
+        }
 
+        function renderOsuScene(now) {
+            if (!pixiApp) return;
+            const w = pixiApp.renderer.width, h = pixiApp.renderer.height;
+            renderPixiBackground(w, h);
+
+            let kiaiNow = false;
+            if (currentMap && currentMap.kiai) {
+                for (const k of currentMap.kiai) { if (now >= k.start && now < k.end) { kiaiNow = true; break; } }
+            }
+            const kiaiBadge = document.getElementById('kiai-badge');
+            if (kiaiBadge) kiaiBadge.style.display = (kiaiNow && !pureMode) ? 'inline-flex' : 'none';
+
+            pixiWorld.visible = true; pixiScreen.visible = true;
             pixiWorld.position.set(viewOffsetX, viewOffsetY);
             pixiWorld.scale.set(viewScale);
 

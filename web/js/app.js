@@ -18,127 +18,46 @@
             
             const now = currentPlayTimeMs;
 
-// 打击音：提前一小段把即将发生的音排进音频时间线（而不是等“该响”的那一帧才发声），
-// 消掉 0~16ms 的帧对齐误差；超出窗口的旧物件只作废，不补放，避免卡顿后一次性倾倒。
-            if (audioCompMs > 1 && audioCtx) {
-                const due = now + audioCompMs;                 // 已经“该发声”的谱面时刻
-                const horizon = due + 60;                      // 向前看 60ms，留出调度余量
-                for (let i = 0; i < hitObjects.length; i++) {
-                    const c = hitObjects[i];
-                    if (c.timeMs > horizon) break;             // 时间有序
-                    if (c.soundQueued || c.status !== 'active') continue;
-                    if (c.timeMs < due - 400) { c.soundQueued = true; continue; }
-                    if (c.kind === 'spinner') continue;        // 转盘有独立的发声时机
-                    const leadMs = c.timeMs - due;             // 距“应发声”还有多久
-                    const when = audioCtx.currentTime + leadMs / (1000 * playRate);
-                    playHitFeedbackSound(c.hitSound, Math.max(audioCtx.currentTime, when));
-                    c.soundQueued = true;
-                }
+            const mode = getModeForMap(currentMap);
+            if (!mode) {
+                gameActive = false;
+                updateStatus('此谱面模式暂不可播放');
+                return;
             }
-            
-            if (!apTarget) {
-                apTarget = hitObjects.find(c => c.status === 'active' && now <= (c.endTime || c.timeMs) + win50) || null;
-                if (apTarget && apTarget.kind === 'spinner') apSpinAngle = 0;
-            }
-
-            if (apTarget) {
-                if (apTarget.kind === 'circle') {
-                    if (now >= apTarget.timeMs - 100) {
-                        apCursorX = smooth(apCursorX, apTarget.x, 0.6, dt);
-                        apCursorY = smooth(apCursorY, apTarget.y, 0.6, dt);
-                    }
-                    if (now >= apTarget.timeMs) {
-                        passObject(apTarget, now);
-                        apTarget = null; 
-                    } else if (now > apTarget.timeMs + win50) {
-                        passObject(apTarget, now);
-                        apTarget = null;
-                    }
-                } else if (apTarget.kind === 'slider') {
-                    if (now < apTarget.timeMs) {
-                        apCursorX = smooth(apCursorX, apTarget.x, 0.6, dt);
-                        apCursorY = smooth(apCursorY, apTarget.y, 0.6, dt);
-                    } else if (now <= apTarget.endTime) {
-                        const pos = getSliderInterpolatedPos(apTarget, getSliderPingPongRatio(apTarget, now));
-                        apCursorX = pos.x; apCursorY = pos.y;
-                        
-                        if (!apTarget.hitSoundPlayed) { 
-// 头音已由预播管线送出，这里只补标记
-                            if (!apTarget.soundQueued) playHitFeedbackSound(apTarget.hitSound);
-                            apTarget.hitSoundPlayed = true; 
-                            apTarget.currentTick = 0; 
-                            combo++; comboPopAt = now;      // 滑条头计连击
-                        }
-                        const elapsed = now - apTarget.timeMs;
-                        const nextTick = Math.floor(elapsed / apTarget.duration);
-                        if (nextTick > apTarget.currentTick) {
-                            if (nextTick < apTarget.repeat) {
-                                playHitFeedbackSound(); // 折返点音效
-                                combo++; comboPopAt = now;      // 每次折返计一次连击
-                            }
-                            apTarget.currentTick = nextTick;
-                        }
-// 段内 tick：每 110ms 一声，靠近折返点跳过
-                        const tickIdx = Math.floor(elapsed / CFG.sliderTickMs);
-                        if (tickIdx > (apTarget.lastTickIdx === undefined ? -1 : apTarget.lastTickIdx)) {
-                            apTarget.lastTickIdx = tickIdx;
-                            const intoSeg = elapsed % apTarget.duration;
-                            if (intoSeg > 70 && intoSeg < apTarget.duration - 70) playSliderTick();
-                        }
-                    } else {
-                        playSliderTail();
-                        passObject(apTarget, now);
-                        apTarget = null;
-                    }
-                } else if (apTarget.kind === 'spinner') {
-                    const dur = apTarget.endTime - apTarget.timeMs;
-                    if (now < apTarget.timeMs) {
-                        apCursorX = smooth(apCursorX, OSU_W/2, 0.6, dt); apCursorY = smooth(apCursorY, OSU_H/2, 0.6, dt);
-                    } else if (now <= apTarget.endTime) {
-                        // 角度由绝对时间决定，与帧率无关；进度环与光标同步
-                        const p = (now - apTarget.timeMs) / dur;
-                        // 固定转速自转：1.5 圈/秒，不再按 BPM 凑圈数狂转
-                        apSpinAngle = ((now - apTarget.timeMs) / 1000) * CFG.spinRps * Math.PI * 2;
-                        const r = 135;
-                        apCursorX = OSU_W/2 + Math.cos(apSpinAngle) * r;
-                        apCursorY = OSU_H/2 + Math.sin(apSpinAngle) * r;
-                        if (!apTarget.hitSoundPlayed) { playHitFeedbackSound(); apTarget.hitSoundPlayed = true; }
-// 风声随进度渐强
-                        if (!spinWind) startSpinWind();
-                        if (spinWind) spinWind.gain.gain.setTargetAtTime(0.06 + 0.08 * p, audioCtx.currentTime, 0.25);
-                    } else {
-                        passObject(apTarget, now);
-                        apTarget = null;
-                    }
-                }
-            } else {
-                apCursorX = smooth(apCursorX, OSU_W/2, 0.05, dt); apCursorY = smooth(apCursorY, OSU_H/2, 0.05, dt);
-            }
-            
-// 非转盘段淡出风声
-            if (!(apTarget && apTarget.kind === 'spinner' && now >= apTarget.timeMs)) stopSpinWind();
-
-            hitObjects.forEach(c => {
-                if (c.status !== 'active') return;
-                if (c === apTarget) return; 
-                if (now > (c.endTime || c.timeMs) + win50) {
-                    passObject(c, now);
-                }
-            });
-            
+            mode.update(now, dt);
             renderScene(now);
+
 // 上报整帧 JS 耗时
             const cost = performance.now() - loopStart;
             displayMs = displayMs ? displayMs * 0.85 + cost * 0.15 : cost;
         }
 
-        // 循环按世代启动：重开或换谱后，上一代残留的 rAF 回调会在下一帧直接退出
+        // 循环按世代启动：重开或换谱后，上一代残留的 rAF 回调会在下一帧直接退出。
+        // 单帧渲染异常不能让 RAF 链断掉（否则音频继续、画面永久冻结）。
+        let lastFrameErrorMessage = '';
+        let taikoFrameRecoveryAttempted = false;
         function runLoop() {
             const gen = ++loopGen;
             const step = (ts) => {
                 if (gen !== loopGen) return;
-                gameLoop(ts);
-                if (gen === loopGen && gameActive && !isPaused && audio) requestAnimationFrame(step);
+                try {
+                    gameLoop(ts);
+                    lastFrameErrorMessage = '';
+                    taikoFrameRecoveryAttempted = false;
+                } catch (err) {
+                    const message = err && err.message ? err.message : String(err);
+                    if (message !== lastFrameErrorMessage) {
+                        console.error('[gameLoop] frame error:', err);
+                        lastFrameErrorMessage = message;
+                    }
+                    if (currentMap && currentMap.mode === 1 && pixiApp && !taikoFrameRecoveryAttempted) {
+                        taikoFrameRecoveryAttempted = true;
+                        try { buildPixiScene(); renderScene(currentPlayTimeMs); }
+                        catch (recoverErr) { console.error('[gameLoop] taiko scene recovery failed:', recoverErr); }
+                    }
+                } finally {
+                    if (gen === loopGen && gameActive && !isPaused && audio) requestAnimationFrame(step);
+                }
             };
             requestAnimationFrame(step);
         }
@@ -229,7 +148,7 @@
                 dlActiveIdx = 0;
                 dlRenderSearch();
                 setDlTip(e.target.checked
-                    ? '已显示全部模式：taiko / mania / catch 谱面在本播放器无法游玩，下载前看清模式标签。'
+                    ? '已显示全部模式；osu!standard / taiko 可播放，catch / mania 暂未适配，请看清模式标签。'
                     : '', e.target.checked);
             });
             document.getElementById('dlInput').addEventListener('keydown', e => {

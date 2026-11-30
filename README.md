@@ -11,13 +11,13 @@
 ## 能做什么
 
 - **播放谱面**：本地导入 `.osz`，或用谱面集 ID / 谱面 ID / osu! 链接 / 曲名搜索在线加载
-- **自动演示**：物件、滑条、转盘按谱面时间自动播放，带打击音、连击计数和 KIAI 光带
+- **自动演示**：osu!standard 的物件与 osu!taiko 的鼓点按谱面时间播放；taiko 按 AR 调整进场/飞出速度，命中后沿左上抛物线飞出，带打击音和连击计数；standard 另有 KIAI 光带
 - **谱面缓存**：加载过的谱面存进 IndexedDB，下次直接打开，不用重新下载
 - **分享链接**：一键生成 `?s=`（谱面集）或 `?b=`（单难度）链接，别人点开自动加载
 - **安卓客户端**：同一套页面装进 WebView，可以直接读手机里的 `.osz`
 - **音画对齐**：Web Audio 单一时钟驱动，输出延迟按设备实测补偿
 
-当前只支持 **osu!standard**。taiko / catch / mania 的播放器在计划中。
+当前支持 **osu!standard** 与 **osu!taiko** 的自动演示；catch / mania 暂未适配。
 
 ## 本地运行
 
@@ -73,7 +73,7 @@ npx wrangler pages deploy web --project-name <你的项目名>
 web/               部署时上传的就是这个目录
   index.html         页面结构（无内联样式与脚本）
   css/               theme.css 变量与组件 · layout.css 骨架 · panels.css 弹层
-  js/                core 基础设施 · beatmap 解析 · data 下载缓存 · render 渲染 · app 交互
+  js/                core 基础设施 · beatmap 共用解析 · data 下载缓存 · render 渲染 · app 交互 · modes/registry 分派与 modes/osu、modes/taiko 模式实现
   legal.html         用户协议与隐私政策
   changelog.json     应用内更新日志
   maimai_hit.wav     Maimai 打击音
@@ -99,16 +99,17 @@ dev/               开发笔记、UI 原型、测试脚本（不参与发布）
 
 **几处需要注意的约束**（改代码前请先读）：
 
-- `js/` 下多个 `<script>` 共享顶层词法作用域，**加载顺序不能乱**：core → beatmap → data → render → app
+- `js/` 下多个经典 `<script>` 共享顶层作用域，**加载顺序不能乱**：core → modes/registry → beatmap → data → render → modes/osu → modes/taiko → app → ui-chrome
+- `modes/registry.js` 定义解析、配置/重置、建场景、逐帧更新、绘制、布局、连击/配色与统计接口；模式实现通过普通 `<script>` 注册，不使用模块系统
 - **不要用 ES modules**。网页版会以 `file://` 打开（zip 解压后双击），module 会被 CORS 拦掉
 - `android/assets/` 是构建产物，不从版本控制跟踪；`release.sh` 会从 `web/` 与 `android/vendor/` 重新生成
 
 ## 打包与发版
 
 ```bash
-./release.sh 0.10.0              # 网页 zip + 安卓 APK
-./release.sh 0.10.0 --zip-only   # 只要网页 zip
-./release.sh 0.10.0 --dry        # 只检查，不写文件
+./release.sh 0.9.20              # 网页 zip + 安卓 APK
+./release.sh 0.9.20 --zip-only   # 只要网页 zip
+./release.sh 0.9.20 --dry        # 只检查，不写文件
 ```
 
 产物落在 `dist/`。网页 zip 是零压缩、FAT 风格，解压后可以直接双击 `index.html` 打开。

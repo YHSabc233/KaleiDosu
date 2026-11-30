@@ -144,7 +144,7 @@
         }
 
         // ================== 核心变量 ==================
-        let osuFiles = [], currentMap = null, hitObjects = [], breaks = [];
+        let beatmapFiles = [], currentMap = null, hitObjects = [], breaks = [];
         let audioBlobUrl = null, videoBlobUrl = null, audio = null, bgImage = null;
         let customHitSound = null, customHitSoundBuffer = null, currentHitSoundType = 'default';
         let maimaiHitBuffer = null, maimaiHitLoading = false;
@@ -198,9 +198,8 @@ let spinWind = null;     // 转盘风声节点
         const DEFAULT_COMBO_COLORS = ['#ffc000', '#00ca00', '#127cff', '#f21839'];
         let comboColors = DEFAULT_COMBO_COLORS.slice();
         function comboColorOf(obj) {
-            if (!comboColors.length) return '#ffffff';
-            const n = comboColors.length, i = obj.comboIndex || 0;
-            return comboColors[((i % n) + n) % n];
+            const mode = getModeForMap(currentMap);
+            return mode ? mode.colorOf(obj) : '#ffffff';
         }
 
         const OSU_W = 512, OSU_H = 384;
@@ -233,6 +232,7 @@ let spinWind = null;     // 转盘风声节点
         // ================== 通用 ==================
         function showModal(title, message, buttons, callback, opts) {
             const panel = document.getElementById('modal-panel');
+            cselAll.forEach(closeCSel);
             document.getElementById('modal-title').textContent = title;
             document.getElementById('modal-message').textContent = message;
             const btnsDiv = document.getElementById('modal-buttons');
@@ -509,12 +509,22 @@ let spinWind = null;     // 转盘风声节点
         function updateBeatmapInfo() {
             if (!currentMap) {
                 ['infoTitle','infoArtist','infoCreator','infoVersion','infoStats','infoBpm','infoObjects','infoSlidersSpinners','infoLength','infoStar'].forEach(id => document.getElementById(id).textContent = '-');
+                const difficultyLabel = document.getElementById('infoDifficultyLabel');
+                const objectTypesLabel = document.getElementById('infoObjectTypesLabel');
+                if (difficultyLabel) difficultyLabel.textContent = 'AR / OD / CS / HP';
+                if (objectTypesLabel) objectTypesLabel.textContent = '滑条 / 转盘';
                 return;
             }
             const meta = currentMap.metadata, diff = currentMap.difficulty;
-            const total = currentMap.hitObjects.length;
-            const sliders = currentMap.hitObjects.filter(o => o.kind === 'slider').length;
-            const spinners = currentMap.hitObjects.filter(o => o.kind === 'spinner').length;
+            const mode = getModeForMap(currentMap);
+            const stats = mode ? mode.stats(currentMap) : {};
+            const difficultyLabel = document.getElementById('infoDifficultyLabel');
+            const objectTypesLabel = document.getElementById('infoObjectTypesLabel');
+            if (difficultyLabel) difficultyLabel.textContent = stats.difficultyLabel || 'AR / OD / CS / HP';
+            if (objectTypesLabel) objectTypesLabel.textContent = stats.objectTypesLabel || '滑条 / 转盘';
+            const total = stats.objects ?? currentMap.hitObjects.length;
+            const sliders = stats.sliders ?? 0;
+            const spinners = stats.spinners ?? 0;
             
             let lenStr = '0:00';
             if (audio && audio.duration && !isNaN(audio.duration)) {
@@ -532,10 +542,11 @@ let spinWind = null;     // 转盘风声节点
             document.getElementById('infoArtist').textContent = meta.ArtistUnicode || meta.Artist || '-';
             document.getElementById('infoCreator').textContent = meta.Creator || '-';
             document.getElementById('infoVersion').textContent = meta.Version || '-';
-            document.getElementById('infoStats').textContent = `${diff.ApproachRate ?? '-'} / ${diff.OverallDifficulty ?? '-'} / ${diff.CircleSize ?? '-'} / ${diff.HPDrainRate ?? '-'}`;
+            document.getElementById('infoStats').textContent = stats.difficultyText || `${diff.ApproachRate ?? '-'} / ${diff.OverallDifficulty ?? '-'} / ${diff.CircleSize ?? '-'} / ${diff.HPDrainRate ?? '-'}`;
             document.getElementById('infoObjects').textContent = total;
             document.getElementById('infoSlidersSpinners').textContent = `${sliders} / ${spinners}`;
             document.getElementById('infoLength').textContent = lenStr;
             if (typeof syncCSel === 'function') syncCSel(document.getElementById('diffSelect'));
-            document.getElementById('infoStar').textContent = currentMap.starRating ? currentMap.starRating.toFixed(2) : '-';
+            const starRating = stats.starRating ?? currentMap.starRating;
+            document.getElementById('infoStar').textContent = starRating ? starRating.toFixed(2) : '-';
         }

@@ -13,9 +13,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.3/pixi.min.js"
             integrity="sha512-o3fAFcbCbTTJRFRNx4vByRZVtdKYF9uklctNjDXrN1JjT00rJxCCyNJSDi35rPBEqzWvYplcHLlEmyW34Ado8A=="
             crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="./css/theme.css?v=0.9.11">
-<link rel="stylesheet" href="./css/layout.css?v=0.9.11">
-<link rel="stylesheet" href="./css/panels.css?v=0.9.11">
+<link rel="stylesheet" href="./css/theme.css?v=0.9.20">
+<link rel="stylesheet" href="./css/layout.css?v=0.9.20">
+<link rel="stylesheet" href="./css/panels.css?v=0.9.20">
 </head>
 
 <body>
@@ -94,10 +94,10 @@
             <div class="info-row"><span class="info-label">艺术家</span><span id="infoArtist" class="info-value">-</span></div>
             <div class="info-row"><span class="info-label">制作者</span><span id="infoCreator" class="info-value">-</span></div>
             <div class="info-row"><span class="info-label">难度</span><span id="infoVersion" class="info-value">-</span></div>
-            <div class="info-row"><span class="info-label">AR / OD / CS / HP</span><span id="infoStats" class="info-value">- / - / - / -</span></div>
+            <div class="info-row"><span class="info-label" id="infoDifficultyLabel">AR / OD / CS / HP</span><span id="infoStats" class="info-value">- / - / - / -</span></div>
             <div class="info-row"><span class="info-label">BPM</span><span id="infoBpm" class="info-value">-</span></div>
             <div class="info-row"><span class="info-label">物件总数</span><span id="infoObjects" class="info-value">0</span></div>
-            <div class="info-row"><span class="info-label">滑条 / 转盘</span><span id="infoSlidersSpinners" class="info-value">0 / 0</span></div>
+            <div class="info-row"><span class="info-label" id="infoObjectTypesLabel">滑条 / 转盘</span><span id="infoSlidersSpinners" class="info-value">0 / 0</span></div>
             <div class="info-row"><span class="info-label">时长</span><span id="infoLength" class="info-value">0:00</span></div>
             <div class="info-row"><span class="info-label">难度星级</span><span id="infoStar" class="info-value">-</span></div>
         </div>
@@ -172,7 +172,7 @@
                     <div class="dl-search-list" id="dlSearchList"></div>
                     <div class="dl-search-foot">
                         <input type="checkbox" id="dlAllMode">
-                        <label for="dlAllMode" title="勾选后也显示 taiko / mania 谱面，但这两种模式在本播放器无法游玩">显示全部模式</label>
+                        <label for="dlAllMode" title="勾选后也显示尚未适配的 catch / mania 等模式">显示全部模式</label>
                         <span class="dl-search-state" id="dlSearchState"></span>
                     </div>
                 </div>
@@ -304,7 +304,7 @@
         <div class="ab-head">
             <div class="ab-tit">
                 <h3 id="abTitle">关于</h3>
-                <div class="ab-meta"><span class="ab-ver" id="abVer">v0.9.11</span><span class="ab-date" id="abDate">2026-11-30</span></div>
+                <div class="ab-meta"><span class="ab-ver" id="abVer">v0.9.20</span><span class="ab-date" id="abDate">2026-12-01</span></div>
             </div>
             <a class="ab-gh" id="abGithubBtn" href="https://github.com/YHSabc233/KaleiDosu" target="_blank" rel="noopener noreferrer" title="GitHub 仓库" aria-label="GitHub 仓库">
                 <svg class="gh"><use href="#i-github"/></svg>
@@ -426,14 +426,17 @@
     </div>
 </div>
 
-    <script src="./js/core.js?v=0.9.11"></script>
-<script src="./js/beatmap.js?v=0.9.11"></script>
-<script src="./js/data.js?v=0.9.11"></script>
-<script src="./js/render.js?v=0.9.11"></script>
-<script src="./js/app.js?v=0.9.11"></script>
+    <script src="./js/core.js?v=0.9.20"></script>
+<script src="./js/modes/registry.js?v=0.9.20"></script>
+<script src="./js/beatmap.js?v=0.9.20"></script>
+<script src="./js/data.js?v=0.9.20"></script>
+<script src="./js/render.js?v=0.9.20"></script>
+<script src="./js/modes/osu.js?v=0.9.20"></script>
+<script src="./js/modes/taiko.js?v=0.9.20"></script>
+<script src="./js/app.js?v=0.9.20"></script>
 
 
-<script src="./js/ui-chrome.js?v=0.9.11"></script>
+<script src="./js/ui-chrome.js?v=0.9.20"></script>
 
 </body>
 </html>

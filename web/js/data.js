@@ -123,7 +123,7 @@
         }
         function dlHitView() {
             const all = document.getElementById('dlAllMode').checked;
-            return dlSearchHits.filter(s => all || (s.ChildrenBeatmaps || []).some(b => b.Mode === 0));
+            return dlSearchHits.filter(s => all || (s.ChildrenBeatmaps || []).some(b => b.Mode === 0 || b.Mode === 1));
         }
         function dlModeLabel(set) {
             const ms = [...new Set((set.ChildrenBeatmaps || []).map(b => b.Mode))].sort();
@@ -150,9 +150,9 @@
             list.innerHTML = '';
             if (!dlSearchView.length) {
                 dlNoneRow(dlSearchHits.length
-                    ? '这些谱面都不是 std 模式。想看全部就勾选「显示全部模式」。'
+                    ? '这些谱面没有当前已适配模式（osu!standard / taiko）。勾选「显示全部模式」可查看其他模式。'
                     : '没找到匹配的谱面。换个关键词，或直接填 ID。');
-                dlSetSearchState(dlSearchHits.length ? '0 条 std' : '没找到');
+                dlSetSearchState(dlSearchHits.length ? '0 条已适配模式' : '没找到');
                 return;
             }
             if (dlActiveIdx >= dlSearchView.length) dlActiveIdx = 0;
@@ -179,7 +179,7 @@
                 const tags = document.createElement('div');
                 tags.className = 'dl-s-tags';
                 const mode = document.createElement('span');
-                mode.className = 'dl-s-mode' + ((s.ChildrenBeatmaps || []).some(b => b.Mode === 0) ? '' : ' other');
+                mode.className = 'dl-s-mode' + ((s.ChildrenBeatmaps || []).some(b => b.Mode === 0 || b.Mode === 1) ? '' : ' other');
                 mode.textContent = dlModeLabel(s);
                 const star = document.createElement('span'); star.textContent = dlStarRange(s);
                 const date = document.createElement('span'); date.textContent = (s.LastUpdate || s.ApprovedDate || '').slice(0, 10);
@@ -239,10 +239,10 @@
             const label = ((s.Artist || '') + ' - ' + (s.Title || '')).trim();
             const short = label.length > 16 ? label.slice(0, 16) + '…' : label;
             setDlBtn('idle', '下载：' + short, null, false);
-            const hasStd = (s.ChildrenBeatmaps || []).some(b => b.Mode === 0);
-            setDlTip(hasStd
+            const hasSupported = (s.ChildrenBeatmaps || []).some(b => b.Mode === 0 || b.Mode === 1);
+            setDlTip(hasSupported
                 ? '已选中「' + label + '」。列表保持展开可改选；点上面的按钮开始下载。'
-                : '已选中「' + label + '」，但这个谱面没有 std 难度，本播放器无法游玩。', !hasStd);
+                : '已选中「' + label + '」，但没有当前已适配的 osu!standard / taiko 难度。', !hasSupported);
         }
         function dlOnSearchInput() {
             if (dlBusy) return;
@@ -348,7 +348,7 @@
             renderRecent();
         }
         async function rememberRecentFromLoad() {
-            const map = osuFiles && osuFiles[0]; if (!map) return;
+            const map = beatmapFiles && beatmapFiles[0]; if (!map) return;
             const md = map.metadata || {};
             const base = {
                 title: md.TitleUnicode || md.Title || '未知曲目',
@@ -616,7 +616,7 @@
                     await handleOszUpload(gotFile);
                     const wantVer = sharePendingVersion; sharePendingVersion = null;
                     if (wantVer) {
-                        const idx = (osuFiles || []).findIndex(m => (m.metadata || {}).Version === wantVer);
+                        const idx = (beatmapFiles || []).findIndex(m => (m.metadata || {}).Version === wantVer);
                         if (idx >= 0) { loadDifficulty(idx); setDlTip('已切到难度「' + wantVer + '」。'); }
                     }
 
@@ -658,24 +658,27 @@
         }
 
         function loadDifficulty(idx) {
-            currentMap = osuFiles[idx]; if (!currentMap) return;
+            currentMap = beatmapFiles[idx]; if (!currentMap) return;
             document.body.classList.add('has-map');
-            const ar = currentMap.difficulty.ApproachRate ?? 5, od = currentMap.difficulty.OverallDifficulty ?? 5, cs = currentMap.difficulty.CircleSize ?? 5;
-            approachTime = ar < 5 ? 1800 - 120 * ar : 1200 - 150 * (ar - 5);
-            win300 = 79.5 - 6 * od; win100 = 139.5 - 8 * od; win50 = 199.5 - 10 * od; radius = 54.4 - 4.48 * cs; initCoordinateSystem();
-            comboColors = (currentMap.colours && currentMap.colours.length) ? currentMap.colours : DEFAULT_COMBO_COLORS.slice();
+            const mode = getModeForMap(currentMap);
+            if (!mode) {
+                updateStatus('暂不支持此谱面模式');
+                return;
+            }
+            mode.configure(currentMap);
             resetGameState(); updateBeatmapInfo();
             if (pixiApp) buildPixiScene();   // 提前建场景，别等第一帧
         }
 
         function resetGameState() {
             loopGen++;
-            gameActive = false; isPaused = false; currentPlayTimeMs = 0; stopSpinWind();
+            gameActive = false; isPaused = false; currentPlayTimeMs = 0;
             document.getElementById('game-container').classList.remove('paused');
             document.getElementById('kiai-badge').style.display = 'none';
             combo = 0;
             clearHitBursts();
-            apTarget = null; apCursorX = 256; apCursorY = 192; apSpinAngle = 0;
+            const mode = getModeForMap(currentMap);
+            if (mode) mode.resetState(currentMap);
             els.progress.value = 0; setBtnIcon('pauseBtn', 'pause', '暂停'); document.getElementById('pauseBtn').disabled = true;
             document.getElementById('retryBtn').disabled = true; els.progress.disabled = true; document.getElementById('results-panel').style.display = 'none';
 
@@ -702,8 +705,6 @@
             }
             try { els.bgVideo.pause(); els.bgVideo.currentTime = 0; els.bgVideo.style.opacity = 0; } catch (e) {}
             
-            hitObjects = currentMap.hitObjects.map(obj => ({ ...obj, status: 'active', fadeOutStartTime: 0, hitSoundPlayed: false, soundQueued: false, sliderStarted: false, currentTick: -1, lastTickIdx: -1 }));
-            breaks = currentMap.breaks;
             renderStaticBlank();
         }
 
@@ -779,6 +780,8 @@ else { showPerf = perfBeforePure; }   // 退出时还原原状态
             if (now - retryLastAt < 350) return;
             retryLastAt = now;
             resetGameState();
+            // Taiko 的可视节点与进度 seek 状态是窗口化缓存；重播时重建场景，避免复用失效节点。
+            if (pixiApp) buildPixiScene();
             startGame();
         }
 
@@ -808,6 +811,8 @@ else { showPerf = perfBeforePure; }   // 退出时还原原状态
 
             startAudioTime = target * 1000; startTimeStamp = performance.now(); clockAnchored = false; nextCalibAt = 0;
             const targetMs = target * 1000;
+            const mode = getModeForMap(currentMap);
+            if (mode && typeof mode.beginSeek === 'function') mode.beginSeek(targetMs);
             hitObjects.forEach(c => {
                 const end = c.endTime || c.timeMs;
                 if (end < targetMs) { c.status = 'hit'; c.hitSoundPlayed = true; c.soundQueued = true; }
@@ -819,6 +824,7 @@ else { showPerf = perfBeforePure; }   // 退出时还原原状态
                     c.currentTick = (headPassed && c.duration) ? Math.floor((targetMs - c.timeMs) / c.duration) : -1;
                     c.lastTickIdx = headPassed ? Math.floor((targetMs - c.timeMs) / CFG.sliderTickMs) : -1;
                 }
+                if (mode && typeof mode.seekObject === 'function') mode.seekObject(c, targetMs);
             });
             updateTimeDisplay();
 
@@ -864,8 +870,7 @@ else { showPerf = perfBeforePure; }   // 退出时还原原状态
             if (!pixiApp) return;
             if (pixiApp.renderer.width !== w || pixiApp.renderer.height !== h) {
                 pixiApp.renderer.resize(w, h);
-                layoutPixi(w, h);
-                initCoordinateSystem();
+                layoutCurrentMode(w, h);
             }
         }
 

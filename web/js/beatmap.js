@@ -77,7 +77,7 @@
             const ctrl = [{ x: start.x, y: start.y }];
             for (let i = 1; i < info.length; i++) {
                 const p = info[i].split(':');
-                if (p.length === 2 && !isNaN(+p[0]) && !isNaN(+p[1])) ctrl.push({ x: +p[0], y: +p[1] });
+                if (p.length === 2 && Number.isFinite(+p[0]) && Number.isFinite(+p[1]) && Math.abs(+p[0]) <= OSU_MAX_COORD && Math.abs(+p[1]) <= OSU_MAX_COORD) ctrl.push({ x: +p[0], y: +p[1] });
             }
             if (ctrl.length < 2) return [ctrl[0], { x: ctrl[0].x + 1, y: ctrl[0].y }];
             let approx = 0; for (let i = 1; i < ctrl.length; i++) approx += Math.hypot(ctrl[i].x-ctrl[i-1].x, ctrl[i].y-ctrl[i-1].y);
@@ -940,26 +940,60 @@ function calcStar(map, clockRate) {
             return map => calcStar(map).star;
         })();
 
-        // ================== 解析 .osu ==================
-        function parseOsuText(text) {
-            const lines = text.split('\n');
-            let section = '';
-            const map = { metadata: {}, difficulty: {}, hitObjects: [], breaks: [], bpm: null, colours: [], kiai: [], kiaiChanges: [], timingPoints: [], svChanges: [], sliderMultiplier: 1.4, stackLeniency: 0.7 };
-            let comboCounter = 1, comboIndex = -1, mode = 0, sliderMultiplier = 1.4;
-            let timingPoints = [];
-            const comboSlots = [];
+        // ================== .osu 公共文档解析 ==================
+        // 模式无关：读取元数据、难度、事件、TimingPoints、颜色与原始物件字段。
+        // 各模式只负责把 rawHitObjects 归一化为自己的物件类型。
+        const OSU_MAX_TIME_MS = 24 * 60 * 60 * 1000;
+        const OSU_MAX_COORD = 1000000;
+        const OSU_MAX_SLIDER_LENGTH = 100000;
+        const OSU_MAX_OBJECT_DURATION = 24 * 60 * 60 * 1000;
 
-            for (let line of lines) {
+        function safeSliderRepeat(value) {
+            const n = parseInt(value, 10);
+            return Number.isInteger(n) && n > 0 && n <= 1000 ? n : 1;
+        }
+
+        function safeSliderLength(value) {
+            const n = parseFloat(value);
+            return Number.isFinite(n) && n > 0 ? Math.min(n, OSU_MAX_SLIDER_LENGTH) : 100;
+        }
+
+        function safeSpinnerEnd(value, start) {
+            const n = parseFloat(value);
+            if (Number.isFinite(n) && n > start && n <= OSU_MAX_TIME_MS) return n;
+            return Math.min(start + 2000, OSU_MAX_TIME_MS);
+        }
+
+        function parseBeatmapDocument(text) {
+            const map = {
+                mode: 0, metadata: {}, difficulty: {}, hitObjects: [], breaks: [], bpm: null,
+                colours: [], kiai: [], kiaiChanges: [], timingPoints: [], svChanges: [],
+                sliderMultiplier: 1.4, stackLeniency: 0.7
+            };
+            const rawHitObjects = [];
+            const comboSlots = [];
+            const timingPoints = [];
+            let section = '', sliderMultiplier = 1.4;
+
+            for (let line of String(text || '').split(/\r?\n/)) {
                 line = line.trim();
                 if (!line || line.startsWith('//')) continue;
-                if (line.startsWith('[') && line.endsWith(']')) { section = line.slice(1, -1); continue; }
+                if (line.startsWith('[') && line.endsWith(']')) {
+                    section = line.slice(1, -1);
+                    continue;
+                }
 
                 if (section === 'General') {
                     const parts = line.split(':');
-                    if (parts.length >= 2) {
-                        const gk = parts[0].trim();
-                        if (gk === 'Mode') mode = parseInt(parts[1].trim());
-                        else if (gk === 'StackLeniency') { const sv = parseFloat(parts[1].trim()); if (!isNaN(sv)) map.stackLeniency = sv; }
+                    if (parts.length < 2) continue;
+                    const key = parts[0].trim();
+                    if (key === 'Mode') {
+                        const parsedMode = parseInt(parts.slice(1).join(':').trim(), 10);
+                        map.mode = isNaN(parsedMode) ? -1 : parsedMode;
+                    }
+                    else if (key === 'StackLeniency') {
+                        const value = parseFloat(parts.slice(1).join(':').trim());
+                        if (Number.isFinite(value) && value >= 0 && value <= 10) map.stackLeniency = value;
                     }
                 } else if (section === 'Metadata') {
                     const parts = line.split(':');
@@ -967,94 +1001,128 @@ function calcStar(map, clockRate) {
                 } else if (section === 'Difficulty') {
                     const parts = line.split(':');
                     if (parts.length >= 2) {
-                        const key = parts[0].trim(), val = parseFloat(parts.slice(1).join(':').trim());
-                        map.difficulty[key] = val; if (key === 'SliderMultiplier') sliderMultiplier = val;
+                        const key = parts[0].trim();
+                        const value = parseFloat(parts.slice(1).join(':').trim());
+                        if (Number.isFinite(value)) map.difficulty[key] = value;
+                        if (key === 'SliderMultiplier' && Number.isFinite(value) && value >= 0.01 && value <= 100) sliderMultiplier = value;
                     }
                 } else if (section === 'Events') {
                     const parts = line.split(',');
-                    if ((parts[0] === '2' || parts[0].toLowerCase() === 'break') && parts.length >= 3)
-                        map.breaks.push({ start: parseInt(parts[1]), end: parseInt(parts[2]) });
+                    if ((parts[0] === '2' || parts[0].toLowerCase() === 'break') && parts.length >= 3) {
+                        const start = parseFloat(parts[1]), end = parseFloat(parts[2]);
+                        if (Number.isFinite(start) && Number.isFinite(end) && start >= -60000 && end >= start && end <= OSU_MAX_TIME_MS) {
+                            map.breaks.push({ start: start, end: end });
+                        }
+                    }
                 } else if (section === 'TimingPoints') {
                     const parts = line.split(',');
-                    if (parts.length >= 2) {
-                        const time = parseFloat(parts[0]), beatLength = parseFloat(parts[1]);
-                        if (beatLength > 0) timingPoints.push({ time, beatLength });
-                        else if (beatLength < 0) map.svChanges.push({ time, multiplier: Math.min(10, Math.max(0.1, -100 / beatLength)) });
-                        // 第 8 字段 effects 的 bit0 即 kiai 高潮段
-                        const eff = parts.length >= 8 ? (parseInt(parts[7]) || 0) : 0;
-                        map.kiaiChanges.push({ time, on: !!(eff & 1) });
+                    if (parts.length < 2) continue;
+                    const time = parseFloat(parts[0]), beatLength = parseFloat(parts[1]);
+                    if (!Number.isFinite(time) || time < -60000 || time > OSU_MAX_TIME_MS) continue;
+                    if (Number.isFinite(beatLength) && beatLength >= 1 && beatLength <= 600000) timingPoints.push({ time: time, beatLength: beatLength });
+                    else if (Number.isFinite(beatLength) && beatLength < 0) {
+                        const multiplier = Math.min(10, Math.max(0.1, -100 / beatLength));
+                        if (Number.isFinite(multiplier)) map.svChanges.push({ time: time, multiplier: multiplier });
                     }
+                    const effects = parts.length >= 8 ? (parseInt(parts[7], 10) || 0) : 0;
+                    map.kiaiChanges.push({ time: time, on: !!(effects & 1) });
                 } else if (section === 'Colours') {
                     const parts = line.split(':');
-                    if (parts.length >= 2) {
-                        const cm = parts[0].trim().match(/^Combo(\d+)$/i);
-                        if (cm) {
-                            const v = parts[1].split(',').map(n => parseInt(n.trim()));
-                            if (v.length >= 3 && v.slice(0, 3).every(n => !isNaN(n)))
-                                comboSlots[+cm[1] - 1] = `rgb(${v[0]},${v[1]},${v[2]})`;
+                    if (parts.length < 2) continue;
+                    const match = parts[0].trim().match(/^Combo(\d+)$/i);
+                    if (match) {
+                        const rgb = parts[1].split(',').map(n => parseInt(n.trim(), 10));
+                        if (rgb.length >= 3 && rgb.slice(0, 3).every(Number.isFinite)) {
+                            const safeRgb = rgb.slice(0, 3).map(n => Math.max(0, Math.min(255, n)));
+                            comboSlots[+match[1] - 1] = `rgb(${safeRgb.join(',')})`;
                         }
                     }
                 } else if (section === 'HitObjects') {
                     const parts = line.split(',');
-                    if (parts.length >= 5) {
-                        const x = parseInt(parts[0]), y = parseInt(parts[1]), time = parseFloat(parts[2]), type = parseInt(parts[3]);   // 编辑器可以导出小数时间
-                        // 第 5 字段 hitsound 位掩码：1=normal 2=whistle 4=finish 8=clap
-                        const hitSound = parts.length >= 5 ? (parseInt(parts[4]) || 0) : 0;
-                        if (type & 4) { comboCounter = 1; comboIndex++; }
-                        let obj = { x, y, timeMs: time, type, hitSound, comboIndex, comboNumber: comboCounter, status: 'active', fadeOutStartTime: 0, hitSoundPlayed: false, currentTick: -1 };
-
-                        if (type & 1) { obj.kind = 'circle'; obj.endTime = time; } 
-                        else if (type & 2) {
-                            obj.kind = 'slider';
-                            if (parts.length >= 8) {
-                                obj.points = buildSliderPoints({ x, y }, parts[5]);
-                                obj.repeat = parseInt(parts[6]) || 1;
-                                obj.pixelLength = parseFloat(parts[7]) || 100;
-                                obj.sliderStarted = false;
-
-                                let curBeatLength = timingPoints.length > 0 ? timingPoints[0].beatLength : 500;
-                                for (let tp of timingPoints) { if (time >= tp.time) curBeatLength = tp.beatLength; else break; }
-
-                                obj.duration = (obj.pixelLength / (sliderMultiplier * 100)) * curBeatLength;
-                                obj.totalDuration = obj.duration * obj.repeat;
-                                obj.endTime = time + obj.totalDuration;
-                            } else { obj.kind = 'circle'; obj.endTime = time; }
-                        } else if (type & 8) {
-                            obj.kind = 'spinner'; obj.endTime = parseInt(parts[5]) || (time + 2000);
-                        } else continue;
-                        // 连击编号：滑条头 +1、每次折返 +1、尾 +1，共 repeat+1
-                        comboCounter += (obj.kind === 'slider' ? ((obj.repeat || 1) + 1) : 1);
-                        
-                        map.hitObjects.push(obj);
-                    }
+                    if (parts.length < 5) continue;
+                    const x = parseInt(parts[0], 10), y = parseInt(parts[1], 10);
+                    const timeMs = parseFloat(parts[2]), type = parseInt(parts[3], 10);
+                    const parsedHitSound = parseInt(parts[4], 10);
+                    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > OSU_MAX_COORD || Math.abs(y) > OSU_MAX_COORD ||
+                        !Number.isFinite(timeMs) || timeMs < -60000 || timeMs > OSU_MAX_TIME_MS ||
+                        !Number.isInteger(type) || type < 0 || type > 255) continue;
+                    rawHitObjects.push({
+                        x: x, y: y, timeMs: timeMs, type: type,
+                        hitSound: Number.isInteger(parsedHitSound) && parsedHitSound >= 0 && parsedHitSound <= 255 ? parsedHitSound : 0,
+                        parts: parts
+                    });
                 }
             }
-            if (mode !== 0) return { unsupported: true };
-            map.hitObjects.sort((a, b) => a.timeMs - b.timeMs);
 
             map.colours = comboSlots.filter(Boolean);
-
-            // 由 kiai 开关点构造区间
-            map.kiaiChanges.sort((a, b) => a.time - b.time);
-            let kiaiOpen = null;
-            for (const k of map.kiaiChanges) {
-                if (k.on && kiaiOpen === null) kiaiOpen = k.time;
-                else if (!k.on && kiaiOpen !== null) { map.kiai.push({ start: kiaiOpen, end: k.time }); kiaiOpen = null; }
-            }
-            if (kiaiOpen !== null) map.kiai.push({ start: kiaiOpen, end: Infinity });
-            
-            timingPoints.sort((a,b) => a.time - b.time);
+            timingPoints.sort((a, b) => a.time - b.time);
             map.timingPoints = timingPoints;
             map.sliderMultiplier = sliderMultiplier;
-            // 红线会把 SV 重置为 1，绿线只改 SV；合并成一条按时间排序的速度时间线
             map.svChanges = buildSvTimeline(timingPoints, map.svChanges);
-            // 解析阶段就把滑条时长算准（含 SV），别指望星数计算顺手修正
-            applySliderTiming(map);
-            map.bpm = timingPoints.length > 0 ? Math.round(60000 / timingPoints[0].beatLength) : null;
+            map.bpm = timingPoints.length ? Math.round(60000 / timingPoints[0].beatLength) : null;
+            map.rawHitObjects = rawHitObjects;
 
+            map.kiaiChanges.sort((a, b) => a.time - b.time);
+            let kiaiOpen = null;
+            for (const change of map.kiaiChanges) {
+                if (change.on && kiaiOpen === null) kiaiOpen = change.time;
+                else if (!change.on && kiaiOpen !== null) {
+                    map.kiai.push({ start: kiaiOpen, end: change.time });
+                    kiaiOpen = null;
+                }
+            }
+            if (kiaiOpen !== null) map.kiai.push({ start: kiaiOpen, end: Infinity });
+            return map;
+        }
+
+        // ================== osu!standard 物件解析 ==================
+        function parseOsuStandardText(text) {
+            const map = parseBeatmapDocument(text);
+            if (map.mode !== 0) return { unsupported: true, mode: map.mode };
+            let comboCounter = 1, comboIndex = -1;
+
+            for (const raw of map.rawHitObjects) {
+                const { x, y, timeMs: time, type, hitSound, parts } = raw;
+                if (type & 4) { comboCounter = 1; comboIndex++; }
+                const obj = { x, y, timeMs: time, type, hitSound, comboIndex, comboNumber: comboCounter,
+                    status: 'active', fadeOutStartTime: 0, hitSoundPlayed: false, currentTick: -1 };
+
+                if (type & 1) {
+                    obj.kind = 'circle';
+                    obj.endTime = time;
+                } else if (type & 2) {
+                    obj.kind = 'slider';
+                    if (parts.length >= 8) {
+                        obj.points = buildSliderPoints({ x, y }, parts[5]);
+                        obj.repeat = safeSliderRepeat(parts[6]);
+                        obj.pixelLength = safeSliderLength(parts[7]);
+                        obj.sliderStarted = false;
+                        let beatLength = map.timingPoints.length ? map.timingPoints[0].beatLength : 500;
+                        for (const point of map.timingPoints) {
+                            if (time >= point.time) beatLength = point.beatLength;
+                            else break;
+                        }
+                        obj.duration = (obj.pixelLength / (map.sliderMultiplier * 100)) * beatLength;
+                        obj.totalDuration = obj.duration * obj.repeat;
+                        obj.endTime = time + obj.totalDuration;
+                    } else {
+                        obj.kind = 'circle';
+                        obj.endTime = time;
+                    }
+                } else if (type & 8) {
+                    obj.kind = 'spinner';
+                    obj.endTime = safeSpinnerEnd(parts[5], time);
+                } else continue;
+
+                comboCounter += obj.kind === 'slider' ? ((obj.repeat || 1) + 1) : 1;
+                map.hitObjects.push(obj);
+            }
+
+            map.hitObjects.sort((a, b) => a.timeMs - b.timeMs);
+            applySliderTiming(map);
             try { map.starRating = Math.max(0, Math.round(calcStarRating(map) * 100) / 100); }
             catch (e) { map.starRating = 0; }
-
+            delete map.rawHitObjects;
             return map;
         }
 
@@ -1071,22 +1139,47 @@ function calcStar(map, clockRate) {
         // 一律按物件所在时刻查表，不要在解析阶段用未排序的红线或忽略 SV。
         function applySliderTiming(map) {
             const timing = map.timingPoints || [], svs = map.svChanges || [];
-            const sm = map.sliderMultiplier || 1.4;
+            const sm = Number.isFinite(map.sliderMultiplier) && map.sliderMultiplier >= 0.01 && map.sliderMultiplier <= 100
+                ? map.sliderMultiplier : 1.4;
+            const safeObjects = [];
             for (const o of map.hitObjects || []) {
-                if (o.kind !== 'slider' || !o.pixelLength) continue;
+                if (!Number.isFinite(o.timeMs) || o.timeMs < -60000 || o.timeMs > OSU_MAX_TIME_MS) continue;
+                if (o.kind !== 'slider' && o.kind !== 'drumroll') {
+                    if (Number.isFinite(o.endTime) && o.endTime >= o.timeMs && o.endTime <= OSU_MAX_TIME_MS) safeObjects.push(o);
+                    continue;
+                }
+                if (!Number.isFinite(o.pixelLength) || o.pixelLength <= 0) continue;
                 let beatLen = timing.length ? timing[0].beatLength : 500;
                 let sv = 1;
-                for (const tp of timing) { if (tp.time <= o.timeMs) beatLen = tp.beatLength; else break; }
-                for (const s of svs) { if (s.time <= o.timeMs) sv = s.multiplier; else break; }
-                const velocity = 100 * sm * sv / beatLen;      // px / ms
+                for (const tp of timing) {
+                    if (!Number.isFinite(tp.time) || !Number.isFinite(tp.beatLength) || tp.beatLength < 1) continue;
+                    if (tp.time <= o.timeMs) beatLen = tp.beatLength;
+                    else break;
+                }
+                for (const change of svs) {
+                    if (!Number.isFinite(change.time) || !Number.isFinite(change.multiplier) || change.multiplier <= 0) continue;
+                    if (change.time <= o.timeMs) sv = change.multiplier;
+                    else break;
+                }
+                const velocity = 100 * sm * sv / beatLen;
+                const duration = o.pixelLength / velocity;
+                const repeat = safeSliderRepeat(o.repeat);
+                const totalDuration = duration * repeat;
+                const endTime = o.timeMs + totalDuration;
+                if (!Number.isFinite(velocity) || velocity <= 0 || !Number.isFinite(duration) || duration <= 0 ||
+                    !Number.isFinite(totalDuration) || totalDuration > OSU_MAX_OBJECT_DURATION ||
+                    !Number.isFinite(endTime) || endTime > OSU_MAX_TIME_MS) continue;
                 o._beatLen = beatLen;
                 o._sv = sv;
-                o._calcDuration = o.pixelLength / velocity;
-                o._calcTotal = o._calcDuration * (o.repeat || 1);
-                o.duration = o._calcDuration;
-                o.totalDuration = o._calcTotal;
-                o.endTime = o.timeMs + o._calcTotal;
+                o._calcDuration = duration;
+                o._calcTotal = totalDuration;
+                o.duration = duration;
+                o.totalDuration = totalDuration;
+                o.repeat = repeat;
+                o.endTime = endTime;
+                safeObjects.push(o);
             }
+            map.hitObjects = safeObjects;
         }
 
         // ================== 加载与状态 ==================
@@ -1095,7 +1188,7 @@ function calcStar(map, clockRate) {
             updateStatus("正在分析谱面...");
             try {
                 const zip = await JSZip.loadAsync(file);
-                osuFiles = []; bgImage = null; 
+                beatmapFiles = []; bgImage = null;
                 if(audioBlobUrl) URL.revokeObjectURL(audioBlobUrl); audioBlobUrl = null;
                 if(videoBlobUrl) URL.revokeObjectURL(videoBlobUrl); videoBlobUrl = null;
                 els.bgVideo.src = "";
@@ -1127,31 +1220,34 @@ function calcStar(map, clockRate) {
                 }
 
                 let skipped = 0;
+                const skippedModes = new Set();
                 for (const f of filesList) {
                     if (f.name.endsWith('.osu')) {
                         const text = await f.obj.async('text'); const parsed = parseOsuText(text);
-                        if (parsed.unsupported) { skipped++; continue; }
-                        if (parsed.hitObjects.length) osuFiles.push(parsed);
+                        if (parsed.unsupported) { skipped++; skippedModes.add(parsed.mode); continue; }
+                        if (parsed.hitObjects.length) beatmapFiles.push(parsed);
                     }
                 }
                 
-                if (skipped) updateStatus(`已跳过 ${skipped} 个非标准模式谱面`);
-                if (osuFiles.length === 0) { showModal('错误', '未找到任何 osu!standard 难度。', [{ label: '确定' }]); updateStatus("加载失败"); return; }
+                if (beatmapFiles.length === 0) { showModal('错误', '压缩包内没有当前已适配模式（osu!standard / taiko）的谱面。', [{ label: '确定' }]); updateStatus("加载失败"); return; }
+                const skippedSummary = skipped ? `；跳过未适配 Mode ${Array.from(skippedModes).join(', ')}` : '';
                 
-                osuFiles.sort((a, b) => (a.starRating || 0) - (b.starRating || 0));
+                beatmapFiles.sort((a, b) => (a.mode - b.mode) || ((a.starRating || 0) - (b.starRating || 0)));
 
                 const select = document.getElementById('diffSelect');
                 select.innerHTML = '';
-                osuFiles.forEach((map, idx) => {
+                beatmapFiles.forEach((map, idx) => {
                     const opt = document.createElement('option'); opt.value = idx;
                     const rawTitle = map.metadata.TitleUnicode || map.metadata.Title || '未知曲目';
                     const version = map.metadata.Version || '难度';
+                    const mode = getModeForMap(map);
+                    const modeLabel = mode ? mode.label : `Mode ${map.mode}`;
                     const star = map.starRating ? `(${map.starRating.toFixed(2)}★)` : '';
                     const displayTitle = rawTitle.length > 15 ? rawTitle.substring(0, 15) + '...' : rawTitle;
-                    opt.textContent = `${displayTitle} [${version}] ${star}`;
+                    opt.textContent = `${displayTitle} [${version} · ${modeLabel}] ${star}`;
                     select.appendChild(opt);
                 });
-                select.selectedIndex = 0; updateStatus(`加载成功！共 ${osuFiles.length} 个难度`);
+                select.selectedIndex = 0; updateStatus(`加载成功！共 ${beatmapFiles.length} 个难度${skippedSummary}`);
                 document.getElementById('startBtn').disabled = false; document.getElementById('fullscreenBtn').disabled = false;
                 loadDifficulty(0);
                 await rememberRecentFromLoad();
