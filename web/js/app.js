@@ -150,55 +150,34 @@
                 if (!res.ok) throw new Error();
                 const data = await res.json();
                 const entries = data.entries || [];
-                const container = document.getElementById('changelog-content');
-                const nav = document.getElementById('clNav');
+                const doc = document.getElementById('changelog-content');
+                const rail = document.getElementById('clNav');
                 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-                const TAG_CLS = { '新增': 'tag-new', '修复': 'tag-fix', '变更': 'tag-chg', '移除': 'tag-del' };
-                const bodyHtml = (e) => {
-                    let out = e.summary ? `<p class="cl-summary">${esc(e.summary)}</p>` : '';
+                const TAG_CLS = { '新增': 'tag-new', '修复': 'tag-fix', '变更': 'tag-chg', '移除': 'tag-del', '注意': 'tag-warn' };
+                const docHtml = (e, i) => {
                     const groups = e.groups || [{ tag: '', items: e.changes || [] }];
-                    return out + groups.map(g => `<div class="cl-group">${g.tag ? `<span class="cl-tag ${TAG_CLS[g.tag] || 'tag-chg'}">${esc(g.tag)}</span>` : ''}<ul>${g.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
-                };
-
-                nav.innerHTML = entries.map((e, i) => `<button class="cl-chip${i === 0 ? ' on' : ''}" data-jump="${i}">${esc(e.version)}</button>`).join('');
-                container.innerHTML = entries.map((e, i) => `
-                    <div class="cl-entry${i === 0 ? ' open' : ''}" id="cl-${i}">
-                        <div class="cl-head" data-i="${i}" role="button" tabindex="0">
+                    return `
+                        <div class="cl-doc-head">
                             <span class="cl-ver">v${esc(e.version)}</span>
                             <span class="cl-date">${esc(e.date || '')}</span>
-                            <span class="cl-prev">${esc(e.summary || '')}</span>
-                            <span class="cl-arrow">›</span>
+                            ${i === 0 ? '<span class="cl-latest">最新</span>' : ''}
                         </div>
-                        <div class="cl-entry-body">${bodyHtml(e)}</div>
-                    </div>`).join('');
-                document.getElementById('clCount').textContent = entries.length + ' 个版本';
-
-                const setChip = (i) => nav.querySelectorAll('.cl-chip').forEach((c, j) => c.classList.toggle('on', j === i));
-                const openEntry = (i, scroll) => {
-                    const el = document.getElementById('cl-' + i);
-                    if (!el) return;
-                    container.querySelectorAll('.cl-entry.open').forEach(x => { if (x !== el) x.classList.remove('open'); });
-                    el.classList.add('open');
-                    setChip(i);
-                    if (scroll) el.scrollIntoView({ block: 'start' });
+                        ${e.summary ? `<p class="cl-summary">${esc(e.summary)}</p>` : ''}
+                        ${groups.map(g => `<section class="cl-group">${g.tag ? `<span class="cl-tag ${TAG_CLS[g.tag] || 'tag-chg'}">${esc(g.tag)}</span>` : ''}<ul>${(g.items || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`).join('')}`;
                 };
-                container.querySelectorAll('.cl-head').forEach(h => {
-                    const i = +h.dataset.i;
-                    const toggle = () => {
-                        const el = document.getElementById('cl-' + i);
-                        el.classList.toggle('open');
-                        if (el.classList.contains('open')) setChip(i);
-                    };
-                    h.addEventListener('click', toggle);
-                    h.addEventListener('keydown', ev => {
-                        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); }
+                rail.innerHTML = entries.map((e, i) => `<button class="cl-item${i === 0 ? ' on' : ''}" data-i="${i}" title="v${esc(e.version)} · ${esc(e.date || '')}"><span class="cl-v">${esc(e.version)}</span><span class="cl-d">${esc((e.date || '').slice(5) || '')}</span></button>`).join('');
+                const selectEntry = (i) => {
+                    if (!entries[i]) return;
+                    rail.querySelectorAll('.cl-item').forEach((b, k) => {
+                        b.classList.toggle('on', k === i);
+                        if (k === i) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     });
-                });
-                nav.querySelectorAll('.cl-chip').forEach(c => {
-                    c.addEventListener('click', () => openEntry(+c.dataset.jump, true));
-                });
-
-                container.scrollTop = 0;
+                    doc.innerHTML = docHtml(entries[i], i);
+                    doc.scrollTop = 0;
+                };
+                rail.querySelectorAll('.cl-item').forEach(b => b.addEventListener('click', () => selectEntry(+b.dataset.i)));
+                selectEntry(0);
+                document.getElementById('clCount').textContent = entries.length + ' 个版本';
                 document.getElementById('changelog-panel').style.display = 'flex';
             } catch (e) { showModal('提示', '更新日志加载失败。', [{ label: '确定' }]); }
         }

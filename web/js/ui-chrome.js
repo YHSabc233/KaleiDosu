@@ -54,7 +54,8 @@
       gear.id = 'uiGear'; gear.className = 'ui-gear';
       gear.innerHTML = GEAR; gear.title = '设置'; gear.setAttribute('aria-label', '设置');
       gear.addEventListener('click', () => document.body.classList.toggle('ui-drawer'));
-      document.body.append(gear);
+      const host = document.querySelector('#control-panel .cp-right > .control-group') || document.body;
+      host.append(gear);
     }
 
     if (!side.querySelector('.ui-close')) {
@@ -69,6 +70,29 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   setTimeout(boot, 600);   // 兜底：等页面脚本把内容填进来后再校一次
+
+  // 拖放 .osz 直接导入（把文件塞回 input 再触发 change，复用现有流程）
+  const wrap = document.getElementById('canvas-wrapper');
+  ['dragover', 'dragenter'].forEach(ev => addEventListener(ev, e => {
+    e.preventDefault();
+    if (wrap) wrap.classList.add('dragging');
+  }));
+  addEventListener('dragleave', e => {
+    if (!e.relatedTarget && wrap) wrap.classList.remove('dragging');
+  });
+  addEventListener('drop', e => {
+    e.preventDefault();
+    if (wrap) wrap.classList.remove('dragging');
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    const input = document.getElementById('osz');
+    if (!f || !input) return;
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(f);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    } catch (err) {}
+  });
 
   // 弹层打开时收起抽屉，避免两层遮罩叠着
   document.addEventListener('click', (e) => {

@@ -158,7 +158,7 @@
             const d = document.createElement('div');
             d.id = 'pixi-fail';
             d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(10,10,14,.94);color:#e8e9ee;font:14px/1.8 -apple-system,"PingFang SC",sans-serif;text-align:center;padding:24px;pointer-events:none';
-            d.innerHTML = '<div style="pointer-events:auto;background:rgba(10,10,14,.96);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:18px 20px;max-width:420px"><b>这台设备没能启动 WebGL 渲染</b><br><span style="color:#9a9aa8">' + msg +
+            d.innerHTML = '<div style="pointer-events:auto;background:rgba(10,10,14,.96);border:1px solid rgba(255,255,255,.12);border-radius:0;padding:18px 20px;max-width:420px"><b>这台设备没能启动 WebGL 渲染</b><br><span style="color:#9a9aa8">' + msg +
                 '<br>请换用较新的浏览器（Chrome / Edge / Safari），或在浏览器设置里确认没有关闭硬件加速。</span></div>';
             document.body.appendChild(d);
         }

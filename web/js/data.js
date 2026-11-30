@@ -659,6 +659,7 @@
 
         function loadDifficulty(idx) {
             currentMap = osuFiles[idx]; if (!currentMap) return;
+            document.body.classList.add('has-map');
             const ar = currentMap.difficulty.ApproachRate ?? 5, od = currentMap.difficulty.OverallDifficulty ?? 5, cs = currentMap.difficulty.CircleSize ?? 5;
             approachTime = ar < 5 ? 1800 - 120 * ar : 1200 - 150 * (ar - 5);
             win300 = 79.5 - 6 * od; win100 = 139.5 - 8 * od; win50 = 199.5 - 10 * od; radius = 54.4 - 4.48 * cs; initCoordinateSystem();

@@ -37,6 +37,7 @@
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.9 5.3 19.3 12 7.9 18.7Z" stroke-width="1.9"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9.5 5.2v13.6" stroke-width="2.7"/><path d="M14.5 5.2v13.6" stroke-width="2.7"/></symbol>
     <symbol id="i-retry" viewBox="0 0 24 24"><path d="M12 4.7a7.3 7.3 0 1 0 7.3 7.3"/><path d="M12 2.6v4.9" stroke-width="2.4"/><path d="M9.4 5 12 7.6 14.6 5"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></symbol>
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9.5 4.7H4.7v4.8"/><path d="M14.5 4.7h4.8v4.8"/><path d="M9.5 19.3H4.7v-4.8"/><path d="M14.5 19.3h4.8v-4.8"/></symbol>
     <symbol id="i-compress" viewBox="0 0 24 24"><path d="M4.7 9.5h4.8V4.7"/><path d="M19.3 9.5h-4.8V4.7"/><path d="M4.7 14.5h4.8v4.8"/><path d="M19.3 14.5h-4.8v4.8"/></symbol>
 </svg>
@@ -45,6 +46,11 @@
         <video id="bgVideo" muted playsinline></video>
         <canvas id="gameCanvas" width="800" height="600"></canvas>
         
+        <div id="canvas-empty">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 7.6a1.6 1.6 0 0 1 1.6-1.6h3.7l1.9 2.1h8a1.6 1.6 0 0 1 1.6 1.6v7.7a1.6 1.6 0 0 1-1.6 1.6H4.8a1.6 1.6 0 0 1-1.6-1.6z"/></svg>
+            <b>拖入 .osz 文件</b>
+            <span>或点下方「在线下载」按曲名搜索</span>
+        </div>
         <div id="kiai-badge">KIAI</div>
         <div id="pause-mask"><span>PAUSE</span></div>
     </div>
@@ -98,8 +104,8 @@
     </div>
 
     <div class="config-card">
+        <div class="config-badge"><svg class="ui-ic"><use href="#i-sliders"/></svg> 控制中心</div>
         <div class="config-row">
-            <span class="config-badge"><svg class="ui-ic"><use href="#i-sliders"/></svg> 控制中心</span>
             <div class="config-item"><span class="lb"><svg class="ui-ic"><use href="#i-music"/></svg> 音乐</span> <span class="stepper" data-for="musicVol" data-step="0.1" data-unit="%"><button type="button" data-dir="-1" aria-label="音乐音量减小">−</button><span id="musicVolTxt" class="vol-val">70%</span><button type="button" data-dir="1" aria-label="音乐音量增大">+</button></span><input type="range" id="musicVol" class="vol-hidden" min="0" max="1" step="0.05" value="0.7"></div>
             <div class="config-item"><span class="lb"><svg class="ui-ic"><use href="#i-bell"/></svg> 音效</span> <span class="stepper" data-for="effectVol" data-step="0.1" data-unit="%"><button type="button" data-dir="-1" aria-label="音效音量减小">−</button><span id="effectVolTxt" class="vol-val">70%</span><button type="button" data-dir="1" aria-label="音效音量增大">+</button></span><input type="range" id="effectVol" class="vol-hidden" min="0" max="1" step="0.05" value="0.7"></div>
             <div class="config-item sound-item"><span class="lb"><svg class="ui-ic"><use href="#i-target"/></svg> 击中音</span> <select id="hitSoundSelect">
@@ -121,6 +127,8 @@
             <label class="toggle-label"><input type="checkbox" id="videoEnable" checked><span>背景视频</span></label>
             <label class="toggle-label" title="KIAI 高潮段两侧光带"><input type="checkbox" id="kiaiFx" checked><span>KIAI 特效</span></label>
             <label class="toggle-label" title="连击数字跳一下的缩放反馈"><input type="checkbox" id="comboPop" checked><span>连击缩放</span></label>
+        </div>
+        <div class="config-badges">
             <span id="storage-size" class="badge-soft">占用: 0 KB</span>
             <span id="video-status" class="badge-soft warn"><svg class="ui-ic"><use href="#i-video"/></svg><span>无背景视频</span></span>
         </div>
@@ -197,9 +205,11 @@
             <div class="cl-title" id="clTitle"><svg class="ui-ic"><use href="#i-list"/></svg> 更新日志 <span class="cl-count" id="clCount"></span></div>
             <button class="cl-x" id="changelogCloseBtn2" aria-label="关闭">✕</button>
         </div>
-        <div class="cl-nav" id="clNav"></div>
-        <div id="changelog-content" class="cl-body"></div>
-        <div class="changelog-buttons"><button id="changelogCloseBtn">关闭</button></div>
+        <div class="cl-main">
+            <nav class="cl-rail" id="clNav" aria-label="版本列表"></nav>
+            <article class="cl-doc" id="changelog-content"></article>
+        </div>
+        <div class="cl-foot"><button id="changelogCloseBtn">关闭</button></div>
     </div>
 </div>
 
@@ -294,8 +304,11 @@
         <div class="ab-head">
             <div class="ab-tit">
                 <h3 id="abTitle">关于</h3>
-                <div class="ab-meta"><span class="ab-ver" id="abVer">v0.8.16</span><span class="ab-date" id="abDate">2026-11-18</span></div>
+                <div class="ab-meta"><span class="ab-ver" id="abVer">v0.9.11</span><span class="ab-date" id="abDate">2026-11-30</span></div>
             </div>
+            <a class="ab-gh" id="abGithubBtn" href="https://github.com/YHSabc233/KaleiDosu" target="_blank" rel="noopener noreferrer" title="GitHub 仓库" aria-label="GitHub 仓库">
+                <svg class="gh"><use href="#i-github"/></svg>
+            </a>
             <button class="ab-x" data-ab-close aria-label="关闭">✕</button>
         </div>
 
@@ -304,6 +317,19 @@
                 <h4>这是什么</h4>
                 <p>在浏览器里直接播放 osu! 谱面的网页工具。输入谱面集 ID、链接或曲名就能载入，不用装任何东西，本地文件也不会被上传。</p>
                 <p class="ab-nonofficial">非官方产品，与 ppy Pty Ltd 无隶属关系。</p>
+            </section>
+
+            <section class="ab-sec">
+                <h4>源码与反馈</h4>
+                <a class="ab-repo" href="https://github.com/YHSabc233/KaleiDosu" target="_blank" rel="noopener noreferrer">
+                    <svg class="gh"><use href="#i-github"/></svg>
+                    <span class="tx"><b>YHSabc233 / KaleiDosu</b><span>源码 · 更新日志 · 构建脚本</span></span>
+                    <span class="arw">↗</span>
+                </a>
+                <div class="ab-quick">
+                    <a href="https://github.com/YHSabc233/KaleiDosu/issues" target="_blank" rel="noopener noreferrer">提交 Issue ↗</a>
+                    <a href="https://github.com/YHSabc233/KaleiDosu/releases" target="_blank" rel="noopener noreferrer">历史版本 ↗</a>
+                </div>
             </section>
 
             <section class="ab-sec" id="abApkSec" hidden>
