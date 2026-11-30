@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="#1A1A22">
+
+    <LinearLayout
+        android:id="@+id/pkHead"
+        android:orientation="vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingLeft="15dp"
+        android:paddingRight="15dp"
+        android:paddingTop="13dp"
+        android:paddingBottom="11dp">
+
+        <LinearLayout
+            android:orientation="horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+
+            <FrameLayout
+                android:id="@+id/pkLogoBox"
+                android:layout_width="27dp"
+                android:layout_height="27dp"
+                android:layout_marginRight="9dp">
+                <TextView
+                    android:id="@+id/pkLogo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:text="♪"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="导入谱面"
+                android:textColor="#E8E9EE"
+                android:textSize="14.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/pkClose"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:gravity="center"
+                android:text="✕"
+                android:textColor="#9A9AA6"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/pkPath"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
+            android:singleLine="true"
+            android:ellipsize="middle"
+            android:textColor="#9A9AA6"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#2A2A33" />
+
+    <ListView
+        android:id="@+id/pkList"
+        android:layout_width="match_parent"
+        android:layout_height="300dp"
+        android:divider="#2A2A33"
+        android:dividerHeight="1dp"
+        android:cacheColorHint="@android:color/transparent"
+        android:listSelector="#1FFF66AA"
+        android:scrollbars="vertical"
+        android:fadeScrollbars="true" />
+
+    <LinearLayout
+        android:id="@+id/pkEmpty"
+        android:visibility="gone"
+        android:orientation="vertical"
+        android:layout_width="match_parent"
+        android:layout_height="300dp"
+        android:gravity="center"
+        android:paddingLeft="26dp"
+        android:paddingRight="26dp">
+
+        <FrameLayout
+            android:id="@+id/pkEmptyIconBox"
+            android:layout_width="52dp"
+            android:layout_height="52dp">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="♪"
+                android:textColor="#FF66AA"
+                android:textSize="24sp" />
+        </FrameLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="这个文件夹里没有谱面"
+            android:textColor="#E8E9EE"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:lineSpacingExtra="3dp"
+            android:text="只列出 .osz / .zip 文件\n点上面的文件夹继续找，或用系统选择器挑别的位置"
+            android:textColor="#5C5C68"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#2A2A33" />
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingLeft="15dp"
+        android:paddingRight="15dp"
+        android:paddingTop="9dp"
+        android:paddingBottom="9dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="仅显示 .osz / .zip"
+            android:textColor="#5C5C68"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/pkCancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:paddingTop="7dp"
+            android:paddingBottom="7dp"
+            android:text="取消"
+            android:textColor="#9A9AA6"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

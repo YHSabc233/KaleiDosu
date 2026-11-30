@@ -1,0 +1,113 @@
+name: Bug 报告
+description: 播放、音画同步、下载、界面或安卓客户端出问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。尽量填完整——**谱面集 ID** 和 **复现步骤** 决定了能不能定位问题。
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: 问题类别
+      options:
+        - 播放与渲染（物件、滑条、特效显示异常）
+        - 音画同步（打击音或画面与音乐对不上）
+        - 下载与搜索（镜像、谱面 ID、曲名搜索）
+        - 界面布局（按钮、面板、移动端显示）
+        - 安卓客户端（安装、权限、文件选择）
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 一句话说明现象
+      placeholder: 播放某张谱面时滑条球会跳到屏幕左上角
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期与实际
+      description: 你期望看到什么，实际看到什么
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 使用环境
+      options:
+        - 网页版（kaleidosu.yhs233.top）
+        - 安卓客户端（APK）
+        - 本地运行（源码或 zip）
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器与系统
+      placeholder: Chrome 131 / Android 14，或 Firefox 133 / Windows 11
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 关于面板或更新日志顶部能看到
+      placeholder: 0.9.10
+    validations:
+      required: true
+
+  - type: input
+    id: beatmap
+    attributes:
+      label: 谱面集 ID（音画同步、滑条、转盘类问题请填）
+      placeholder: "277421"
+    validations:
+      required: false
+
+  - type: input
+    id: offset
+    attributes:
+      label: 视觉偏移设置（音画同步问题请填）
+      description: 默认 0ms；调过就填调到的值
+      placeholder: 0ms
+    validations:
+      required: false
+
+  - type: textarea
+    id: console
+    attributes:
+      label: 控制台报错（可选）
+      description: 按 F12 打开开发者工具，切到 Console，只贴红色报错
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: media
+    attributes:
+      label: 截图或录屏（可选）
+      description: 直接拖进来
+    validations:
+      required: false

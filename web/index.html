@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>KaleiDosu · osu! 谱面播放器</title>
+    <!-- 站点图标：内联 SVG -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23101015'/%3E%3Ccircle cx='16' cy='16' r='11.4' fill='none' stroke='%23ff66aa' stroke-width='5.2'/%3E%3Ccircle cx='16' cy='16' r='3.6' fill='%23ffffff'/%3E%3C/svg%3E">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
+            integrity="sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg=="
+            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.3/pixi.min.js"
+            integrity="sha512-o3fAFcbCbTTJRFRNx4vByRZVtdKYF9uklctNjDXrN1JjT00rJxCCyNJSDi35rPBEqzWvYplcHLlEmyW34Ado8A=="
+            crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="./css/theme.css">
+<link rel="stylesheet" href="./css/layout.css">
+<link rel="stylesheet" href="./css/panels.css">
+</head>
+
+<body>
+<!-- 图标库：24 网格 / 1.7 描边 / currentColor -->
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.2 7.6a1.6 1.6 0 0 1 1.6-1.6h3.7l1.9 2.1h8a1.6 1.6 0 0 1 1.6 1.6v7.7a1.6 1.6 0 0 1-1.6 1.6H4.8a1.6 1.6 0 0 1-1.6-1.6z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.2v11.4"/><path d="M7.5 11.2 12 15.7l4.5-4.5"/><path d="M4.6 19.6h14.8"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 4.2v11.4"/><path d="M7.5 11.2 12 15.7l4.5-4.5"/><path d="M4.6 19.6h14.8"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.4 3.9h7.2l4.1 4.1v12a1.1 1.1 0 0 1-1.1 1.1H6.4a1.1 1.1 0 0 1-1.1-1.1v-15a1.1 1.1 0 0 1 1.1-1.1z"/><path d="M13.4 4.1v4.2h4.2"/><path d="M8.7 13.2h6.6"/><path d="M8.7 16.5h4.4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7.4h8.3"/><path d="M16.7 7.4H20"/><circle cx="14.5" cy="7.4" r="2.2"/><path d="M4 16.6h3.3"/><path d="M11.7 16.6H20"/><circle cx="9.5" cy="16.6" r="2.2"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9.4 17.2V6.4l9.4-1.8v10.2"/><circle cx="6.9" cy="17.4" r="2.5"/><circle cx="16.3" cy="15.1" r="2.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.4 16.6V11a5.6 5.6 0 0 1 11.2 0v5.6l1.6 2H4.8z"/><path d="M9.9 18.8a2.3 2.3 0 0 0 4.2 0"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.2 14.6A8.6 8.6 0 0 1 9.4 3.8a8.6 8.6 0 1 0 10.8 10.8z"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.6 6.8 11 12l-6.4 5.2"/><path d="M12.6 6.8 19 12l-6.4 5.2"/></symbol>
+    <symbol id="i-balance" viewBox="0 0 24 24"><path d="M3.2 12h17.6"/><path d="M6.8 8.4 3.2 12l3.6 3.6"/><path d="M17.2 8.4 20.8 12l-3.6 3.6"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><path d="M3.4 8.4a1.8 1.8 0 0 1 1.8-1.8h7.4a1.8 1.8 0 0 1 1.8 1.8v7.2a1.8 1.8 0 0 1-1.8 1.8H5.2a1.8 1.8 0 0 1-1.8-1.8z"/><path d="M14.4 10.6 19.6 8v8l-5.2-2.6z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4.6 6.6h14.8"/><path d="M4.6 12h14.8"/><path d="M4.6 17.4h9.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.9 5.3 19.3 12 7.9 18.7Z" stroke-width="1.9"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9.5 5.2v13.6" stroke-width="2.7"/><path d="M14.5 5.2v13.6" stroke-width="2.7"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M12 4.7a7.3 7.3 0 1 0 7.3 7.3"/><path d="M12 2.6v4.9" stroke-width="2.4"/><path d="M9.4 5 12 7.6 14.6 5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9.5 4.7H4.7v4.8"/><path d="M14.5 4.7h4.8v4.8"/><path d="M9.5 19.3H4.7v-4.8"/><path d="M14.5 19.3h4.8v-4.8"/></symbol>
+    <symbol id="i-compress" viewBox="0 0 24 24"><path d="M4.7 9.5h4.8V4.7"/><path d="M19.3 9.5h-4.8V4.7"/><path d="M4.7 14.5h4.8v4.8"/><path d="M19.3 14.5h-4.8v4.8"/></symbol>
+</svg>
+<div id="game-container">
+    <div id="canvas-wrapper">
+        <video id="bgVideo" muted playsinline></video>
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div id="kiai-badge">KIAI</div>
+        <div id="pause-mask"><span>PAUSE</span></div>
+    </div>
+
+<div id="rotate-hint" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10 19.5h4"/><path d="M4 9a8 8 0 0 1 3-5"/><path d="M4.5 4v3.5H8"/></svg>
+    <b>请横屏使用</b>
+    <span>全屏播放需要横向屏幕</span>
+    <button id="rotateExit" class="rh-btn">退出全屏</button>
+</div>
+
+    <div id="control-panel">
+        <div class="control-group">
+            <label class="file-btn" for="osz"><svg class="ui-ic"><use href="#i-folder"/></svg> 导入 .osz</label>
+            <input type="file" id="osz" accept=".osz, .zip">
+            <button id="dlOpenBtn"><svg class="ui-ic"><use href="#i-globe"/></svg> 在线下载</button>
+            <select id="diffSelect"><option value="">请先加载谱面...</option></select>
+        </div>
+        <div class="control-group">
+            <button id="startBtn" class="icon-btn" disabled title="开始播放" aria-label="开始播放"><svg class="ui-ic"><use href="#i-play"/></svg></button>
+            <button id="pauseBtn" class="icon-btn" disabled title="暂停" aria-label="暂停"><svg class="ui-ic"><use href="#i-pause"/></svg></button>
+            <button id="retryBtn" class="icon-btn" disabled title="重新开始" aria-label="重新开始"><svg class="ui-ic"><use href="#i-retry"/></svg></button>
+            <button id="fullscreenBtn" class="fullscreen-btn icon-btn" disabled title="全屏" aria-label="全屏"><svg class="ui-ic"><use href="#i-expand"/></svg></button>
+            <button id="pureBtn" title="纯净观赏 (P)">纯净</button>
+        </div>
+        <div class="control-group group-progress">
+            <input type="range" id="progress-bar" value="0" min="0" max="100" step="0.1" disabled>
+            <span id="time-display" class="time-label">00:00 / 00:00</span>
+        </div>
+        <div id="status-text"><span class="kb">空格 暂停/继续</span> · <span class="kb">←/→ 快退快进 5s</span> · <span class="kb">↑/↓ 音量</span> · <span class="kb">F 全屏</span> · <span class="kb">P 纯净观赏</span></div>
+    </div>
+
+    <div class="side-panel">
+    <div class="info-card" id="beatmapInfoCard">
+        <div class="info-header" id="infoHeader">
+            <span class="info-title"><svg class="ui-ic"><use href="#i-file"/></svg> 谱面信息</span>
+            <span class="toggle-icon">▼</span>
+        </div>
+        <div class="info-content" id="infoContent">
+            <div class="info-row"><span class="info-label">标题</span><span id="infoTitle" class="info-value">-</span></div>
+            <div class="info-row"><span class="info-label">艺术家</span><span id="infoArtist" class="info-value">-</span></div>
+            <div class="info-row"><span class="info-label">制作者</span><span id="infoCreator" class="info-value">-</span></div>
+            <div class="info-row"><span class="info-label">难度</span><span id="infoVersion" class="info-value">-</span></div>
+            <div class="info-row"><span class="info-label">AR / OD / CS / HP</span><span id="infoStats" class="info-value">- / - / - / -</span></div>
+            <div class="info-row"><span class="info-label">BPM</span><span id="infoBpm" class="info-value">-</span></div>
+            <div class="info-row"><span class="info-label">物件总数</span><span id="infoObjects" class="info-value">0</span></div>
+            <div class="info-row"><span class="info-label">滑条 / 转盘</span><span id="infoSlidersSpinners" class="info-value">0 / 0</span></div>
+            <div class="info-row"><span class="info-label">时长</span><span id="infoLength" class="info-value">0:00</span></div>
+            <div class="info-row"><span class="info-label">难度星级</span><span id="infoStar" class="info-value">-</span></div>
+        </div>
+    </div>
+
+    <div class="config-card">
+        <div class="config-row">
+            <span class="config-badge"><svg class="ui-ic"><use href="#i-sliders"/></svg> 控制中心</span>
+            <div class="config-item"><span class="lb"><svg class="ui-ic"><use href="#i-music"/></svg> 音乐</span> <span class="stepper" data-for="musicVol" data-step="0.1" data-unit="%"><button type="button" data-dir="-1" aria-label="音乐音量减小">−</button><span id="musicVolTxt" class="vol-val">70%</span><button type="button" data-dir="1" aria-label="音乐音量增大">+</button></span><input type="range" id="musicVol" class="vol-hidden" min="0" max="1" step="0.05" value="0.7"></div>
+            <div class="config-item"><span class="lb"><svg class="ui-ic"><use href="#i-bell"/></svg> 音效</span> <span class="stepper" data-for="effectVol" data-step="0.1" data-unit="%"><button type="button" data-dir="-1" aria-label="音效音量减小">−</button><span id="effectVolTxt" class="vol-val">70%</span><button type="button" data-dir="1" aria-label="音效音量增大">+</button></span><input type="range" id="effectVol" class="vol-hidden" min="0" max="1" step="0.05" value="0.7"></div>
+            <div class="config-item sound-item"><span class="lb"><svg class="ui-ic"><use href="#i-target"/></svg> 击中音</span> <select id="hitSoundSelect">
+                <option value="default">Default</option>
+                <option value="soft">Soft</option>
+                <option value="click">Click</option>
+                <option value="maimai">Maimai</option>
+                <option value="custom">Custom</option>
+            </select><label class="sound-file" for="hitSoundFile" id="soundLabel" title="上传自定义打击音（不超过 1MB）"><svg class="sf-up" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10.6V2.9"/><path d="M4.7 6.1 8 2.8l3.3 3.3"/><path d="M2.9 11.4v1.1a1.3 1.3 0 0 0 1.3 1.3h7.6a1.3 1.3 0 0 0 1.3-1.3v-1.1"/></svg><svg class="sf-ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.5 6.4 11.6 12.8 4.4"/></svg></label><input type="file" id="hitSoundFile" accept="audio/*"></div>
+            <div class="config-item"><span class="lb"><svg class="ui-ic"><use href="#i-moon"/></svg> 背景暗度</span> <span class="stepper" data-for="bgDim" data-step="0.1" data-unit="%"><button type="button" data-dir="-1" aria-label="背景变亮">−</button><span id="bgDimTxt" class="vol-val">60%</span><button type="button" data-dir="1" aria-label="背景变暗">+</button></span><input type="range" id="bgDim" class="vol-hidden" min="0" max="1" step="0.05" value="0.6"></div>
+            <div class="config-item"><span class="lb"><svg class="ui-ic"><use href="#i-gauge"/></svg> 播放速度</span> <select id="speedSelect">
+                <option value="0.5">0.5x</option>
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+            </select></div>
+            <div class="config-item" title="已内置 60ms 音频输出补偿（解决判定比音乐早的问题）。这里的数值是在补偿之上微调：画面比声音快就调小，比声音慢就调大"><span class="lb"><svg class="ui-ic"><use href="#i-balance"/></svg> 视觉偏移</span> <span class="stepper" data-for="offsetMs" data-step="5" data-unit="ms"><button type="button" data-dir="-1" aria-label="视觉偏移减小">−</button><span id="offsetMsTxt" class="vol-val">0ms</span><button type="button" data-dir="1" aria-label="视觉偏移增大">+</button></span><input type="range" id="offsetMs" class="vol-hidden" min="-200" max="200" step="5" value="0"></div>
+            <label class="toggle-label"><input type="checkbox" id="videoEnable" checked><span>背景视频</span></label>
+            <label class="toggle-label" title="KIAI 高潮段两侧光带"><input type="checkbox" id="kiaiFx" checked><span>KIAI 特效</span></label>
+            <label class="toggle-label" title="连击数字跳一下的缩放反馈"><input type="checkbox" id="comboPop" checked><span>连击缩放</span></label>
+            <span id="storage-size" class="badge-soft">占用: 0 KB</span>
+            <span id="video-status" class="badge-soft warn"><svg class="ui-ic"><use href="#i-video"/></svg><span>无背景视频</span></span>
+        </div>
+        <div class="config-actions">
+            <button class="about-btn" id="storageBtn">存储管理</button>
+            <button class="about-btn" id="shareBtn">分享</button>
+            <button class="about-btn" id="aboutBtn">关于</button>
+            <button class="about-btn" id="changelogBtn">更新日志</button>
+        </div>
+    </div>
+
+    </div>
+
+    <!-- 播放结束面板 -->
+    <div id="results-panel" style="display: none;">
+        <div class="results-card">
+            <h2>播放完成</h2>
+            <div class="results-stats">
+                <div class="stat-row col"><span class="stat-label">曲名</span><span id="final-title" class="stat-value">-</span></div>
+                <div class="stat-row"><span class="stat-label">难度</span><span id="final-version" class="stat-value">-</span></div>
+                <div class="stat-row"><span class="stat-label">时长</span><span id="final-length" class="stat-value">0:00</span></div>
+                <div class="stat-row"><span class="stat-label">物件总数</span><span id="final-objects" class="stat-value">0</span></div>
+            </div>
+            <div class="results-buttons"><button id="results-retry">重播</button><button id="results-close">关闭</button></div>
+        </div>
+    </div>
+</div>
+
+<div id="dl-panel">
+    <div class="dl-card">
+        <div class="dl-head">
+            <h3>在线下载谱面</h3>
+            <button class="dl-close" id="dlCloseBtn" title="关闭">✕</button>
+        </div>
+        <div class="dl-body">
+            <div class="dl-field">
+                <label>谱面集 ID / 链接 / 曲名</label>
+                <input id="dlInput" type="text" placeholder="1234567　·　osu.ppy.sh 链接　·　曲名（如 千本桜）" spellcheck="false" autocomplete="off">
+                <div class="dl-hint">粘整条链接也行，会自动认出 ID；打曲名会列出搜索结果，点一条即可</div>
+                <div class="dl-search" id="dlSearch">
+                    <div class="dl-search-list" id="dlSearchList"></div>
+                    <div class="dl-search-foot">
+                        <input type="checkbox" id="dlAllMode">
+                        <label for="dlAllMode" title="勾选后也显示 taiko / mania 谱面，但这两种模式在本播放器无法游玩">显示全部模式</label>
+                        <span class="dl-search-state" id="dlSearchState"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="dl-field" id="dlRecentWrap" hidden>
+                <label>最近播放</label>
+                <div class="dl-recent" id="dlRecent"></div>
+            </div>
+            <div class="dl-field">
+                <label>镜像源</label>
+                <select id="mirrorSelect"></select>
+            </div>
+            <div class="dl-field" id="mirrorTpl" style="display:none">
+                <input id="mirrorTplInput" type="text" placeholder="https://example.com/d/{id}" spellcheck="false" autocomplete="off">
+                <div class="dl-hint">用 {id} 代表谱面集编号</div>
+            </div>
+            <div class="dl-act">
+                <button class="dl-btn" id="dlBtn"><span class="fill"></span><span class="lbl">下载并导入</span><span class="pct"></span></button>
+                <button class="dl-cancel" id="dlCancelBtn" style="display:none">取消</button>
+            </div>
+            <div class="dl-tip" id="dlTip"></div>
+            <div class="dl-log" id="dlLog"></div>
+        </div>
+    </div>
+</div>
+
+<div id="changelog-panel" style="display: none;">
+    <div class="changelog-card" role="dialog" aria-modal="true" aria-labelledby="clTitle">
+        <div class="cl-top">
+            <div class="cl-title" id="clTitle"><svg class="ui-ic"><use href="#i-list"/></svg> 更新日志 <span class="cl-count" id="clCount"></span></div>
+            <button class="cl-x" id="changelogCloseBtn2" aria-label="关闭">✕</button>
+        </div>
+        <div class="cl-nav" id="clNav"></div>
+        <div id="changelog-content" class="cl-body"></div>
+        <div class="changelog-buttons"><button id="changelogCloseBtn">关闭</button></div>
+    </div>
+</div>
+
+<div id="storage-panel">
+    <div class="st-card" role="dialog" aria-modal="true" aria-labelledby="stTitle">
+        <div class="st-head">
+            <div class="st-title" id="stTitle">存储管理</div>
+            <button class="st-x" id="stClose" aria-label="关闭">✕</button>
+        </div>
+        <div class="st-body">
+            <div class="st-row">
+                <div class="st-main"><div class="st-name">谱面缓存</div><div class="st-sub" id="stCacheInfo">—</div></div>
+                <button class="st-btn" id="stClearCache">清理</button>
+            </div>
+            <div class="st-row">
+                <div class="st-main"><div class="st-name">本地设置</div><div class="st-sub" id="stSettingsInfo">—</div></div>
+                <button class="st-btn" id="stResetSettings">恢复默认</button>
+            </div>
+            <div class="st-row">
+                <div class="st-main"><div class="st-name">最近播放</div><div class="st-sub" id="stRecentInfo">—</div></div>
+                <button class="st-btn" id="stClearRecent">清空</button>
+            </div>
+            <div class="st-row">
+                <div class="st-main"><div class="st-name">全部数据</div><div class="st-sub">设置、最近列表、谱面缓存</div></div>
+                <button class="st-btn danger" id="stClearAll">全部清除</button>
+            </div>
+        </div>
+        <div class="st-foot">
+            <span class="st-note">缓存只存在本机，不上传</span>
+            <button class="st-btn" id="stDone">关闭</button>
+        </div>
+    </div>
+</div>
+
+<div id="sharelinks-panel">
+    <div class="sl-card" role="dialog" aria-modal="true" aria-labelledby="slTitle">
+        <div class="sl-head"><h3 id="slTitle">分享</h3><button class="sl-x" data-sl-close aria-label="关闭">✕</button></div>
+        <div class="sl-body">
+            <p class="sl-song" id="slSong"></p>
+            <div class="sl-row">
+                <span class="sl-label">整个谱面集</span>
+                <input class="sl-url" id="slSetUrl" readonly aria-label="谱面集分享链接">
+                <button class="sl-copy" data-sl-copy="set">复制</button>
+            </div>
+            <div class="sl-row">
+                <span class="sl-label">当前难度</span>
+                <input class="sl-url" id="slDiffUrl" readonly aria-label="难度分享链接">
+                <button class="sl-copy" data-sl-copy="diff">复制</button>
+            </div>
+            <p class="sl-note" id="slNote"></p>
+        </div>
+        <div class="sl-foot"><button class="ab-btn" data-sl-close>关闭</button></div>
+    </div>
+</div>
+
+<div id="share-panel">
+    <div class="share-card" role="dialog" aria-modal="true" aria-live="polite">
+        <h3>来自分享链接</h3>
+        <p class="share-target" id="shareTarget"></p>
+        <div class="share-bar" id="shareBar"><i id="shareFill"></i></div>
+        <p class="share-status" id="shareStatus">正在准备…</p>
+        <div class="share-actions"><button type="button" id="shareCancel">取消</button></div>
+    </div>
+</div>
+
+<div id="qr-panel">
+    <div class="qr-card" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+        <div class="qr-head">
+            <h3 id="qrTitle">用手机扫码下载</h3>
+            <button class="qr-x" data-qr-close aria-label="关闭">✕</button>
+        </div>
+        <div class="qr-body">
+            <div class="qr-box" id="qrBox"><span class="qr-loading">生成中…</span></div>
+            <p class="qr-meta" id="qrMeta">安卓客户端</p>
+            <div class="qr-url">
+                <input id="qrUrl" readonly aria-label="安装包地址">
+                <button type="button" id="qrCopy">复制</button>
+            </div>
+            <p class="qr-tip">手机扫码后直接安装；也可以把链接发到手机上打开。</p>
+        </div>
+        <div class="qr-foot">
+            <a class="qr-dl" id="qrDownload" href="./apk/kaleidosu-latest.apk" download>
+                <svg class="ui-ic" aria-hidden="true"><use href="#i-download"/></svg>直接下载
+            </a>
+            <button class="ab-btn" data-qr-close>关闭</button>
+        </div>
+    </div>
+</div>
+
+<div id="ab-panel">
+    <div class="ab-card" role="dialog" aria-modal="true" aria-labelledby="abTitle">
+        <div class="ab-head">
+            <div class="ab-tit">
+                <h3 id="abTitle">关于</h3>
+                <div class="ab-meta"><span class="ab-ver" id="abVer">v0.8.16</span><span class="ab-date" id="abDate">2026-11-18</span></div>
+            </div>
+            <button class="ab-x" data-ab-close aria-label="关闭">✕</button>
+        </div>
+
+        <div class="ab-body">
+            <section class="ab-sec">
+                <h4>这是什么</h4>
+                <p>在浏览器里直接播放 osu! 谱面的网页工具。输入谱面集 ID、链接或曲名就能载入，不用装任何东西，本地文件也不会被上传。</p>
+                <p class="ab-nonofficial">非官方产品，与 ppy Pty Ltd 无隶属关系。</p>
+            </section>
+
+            <section class="ab-sec" id="abApkSec" hidden>
+                <h4>安卓版</h4>
+                <p class="ab-apk-note">网页版已经能用；装成 App 后可以直接打开手机里的谱面，断网也能玩已缓存的谱面。</p>
+                <div class="ab-apk-row">
+                    <a class="ab-apk-btn" id="abApkBtn" href="./apk/kaleidosu-latest.apk" download>
+                        <svg class="ui-ic" aria-hidden="true"><use href="#i-download"/></svg>下载安装包
+                    </a>
+                    <span class="ab-apk-ver" id="abApkVer"></span>
+                </div>
+            </section>
+
+            <section class="ab-sec">
+                <h4>数据与服务来源</h4>
+                <dl class="ab-src">
+                    <div class="ab-row"><dt>谱面搜索</dt><dd><a href="https://osu.ppy.sh/docs/index.html" target="_blank" rel="noopener">osu! 官方 API v2</a><em>曲名、艺术家、难度、模式、封面等元数据</em></dd></div>
+                    <div class="ab-row"><dt>谱面封面</dt><dd>assets.ppy.sh<em>官方封面 CDN，按谱面集编号直接引用</em></dd></div>
+                    <div class="ab-row"><dt>下载 · 国内</dt><dd><a href="https://osu.sayobot.cn" target="_blank" rel="noopener">Sayobot 小夜</a><em>第三方镜像，浏览器直连下载</em></dd></div>
+                    <div class="ab-row"><dt>下载 · 海外</dt><dd><a href="https://nerinyan.moe" target="_blank" rel="noopener">nerinyan.moe</a><em>第三方镜像，下载走 api.nerinyan.moe</em></dd></div>
+                    <div class="ab-row"><dt>下载 · 海外</dt><dd><a href="https://catboy.best" target="_blank" rel="noopener">Catboy</a><em>第三方镜像，浏览器直连下载</em></dd></div>
+                    <div class="ab-row"><dt>下载 · 海外</dt><dd><a href="https://osu.direct" target="_blank" rel="noopener">osu.direct</a><em>第三方镜像，浏览器直连下载</em></dd></div>
+                    <div class="ab-row"><dt>解压</dt><dd>JSZip 3.10.1<em>© Stuart Knightley，MIT 许可证</em></dd></div>
+                    <div class="ab-row"><dt>画面渲染</dt><dd>PixiJS 7.4.3<em>© Mat Groves 及 PixiJS 贡献者，MIT 许可证</em></dd></div>
+                    <div class="ab-row"><dt>打击音效</dt><dd><code>maimai_hit.wav</code><em>取自 maimai（舞萌）游戏内打击音，0.26 秒单声道；版权归 SEGA 所有，仅作非商业客串使用</em></dd></div>
+                </dl>
+            </section>
+
+            <section class="ab-sec">
+                <h4>格式与算法</h4>
+                <ul>
+                    <li>谱面解析依照 osu! 官方 <code>.osu</code> 格式规范，hitsound 位掩码按 1 normal / 2 whistle / 4 finish / 8 clap 分层叠加。</li>
+                    <li>难度星级参考官方 star rating 算法实现，数值可能与游戏内存在细微差异。</li>
+                    <li>判定与计分为简化实现，不等同于 osu! 官方判定规则。</li>
+                </ul>
+            </section>
+
+            <section class="ab-sec">
+                <h4>免责声明</h4>
+                <p class="ab-lead">使用本站即视为你已阅读、理解并同意本声明的全部内容；如不同意，请停止使用。</p>
+                <ul>
+                    <li>本站系个人独立维护的<b>非商业性项目</b>，与 osu! 著作权人 ppy Pty Ltd、各谱面镜像站的运营方及 SEGA 均不存在隶属、代理、合作或授权关系。</li>
+                    <li>本站<b>不存储、不托管、不分发</b>任何谱面文件，仅提供指向第三方镜像站的检索与链接服务；谱面及其素材的著作权由 mapper、曲作者及其他权利人享有。</li>
+                    <li>本站按「现状」提供，不对可用性、连续性及第三方内容的合法性、准确性作任何明示或默示的保证，并在法律允许的范围内不承担由此产生的赔偿责任。</li>
+                    <li>游戏画面包含快速闪烁的光效与强节奏音频，有光敏性癫痫病史或心血管疾病者请谨慎使用。</li>
+                    <li>本站对第三方内容<b>不承担事先审查义务</b>；权利人提出有效异议的，本站将在核实后及时删除或断开相关链接。</li>
+                </ul>
+                <p class="ab-morelink">完整条款见 <a href="./legal.html#terms">《用户协议》</a> 与 <a href="./legal.html#privacy">《隐私政策》</a>。</p>
+            </section>
+
+            <section class="ab-sec">
+                <h4>隐私</h4>
+                <ul>
+                    <li>没有账号系统，不收集、不上传个人信息，不投放广告、不做用户画像、不接入统计 SDK。</li>
+                    <li>偏好设置存于 <code>localStorage</code>、谱面缓存存于 <code>IndexedDB</code>，只在本机，可在「存储管理」清除。</li>
+                    <li>访问 CDN、镜像站与官方 API 时，对方可能记录你的 IP，这不属于本站的个人信息处理活动。</li>
+                </ul>
+                <p class="ab-morelink">完整说明见 <a href="./legal.html#privacy">《隐私政策》</a>。</p>
+            </section>
+
+            <section class="ab-sec">
+                <h4>权限说明</h4>
+                <ul>
+                    <li>网页版不申请任何系统权限。</li>
+                    <li>APK 只申请两项：<b>网络</b>——搜索谱面、从镜像下载 <code>.osz</code>、加载 CDN 上的渲染库；<b>读取手机存储</b>——Android 12 及以下为 <code>READ_EXTERNAL_STORAGE</code>，Android 11 及以上为「所有文件访问」，用于内置选择器浏览并读取你点选的谱面文件。</li>
+                    <li>存储权限<b>只读</b>：不修改、不删除任何文件。不用内置选择器时，可直接用系统文件选择器导入，此时不依赖该权限。</li>
+                    <li>没有申请：相机、麦克风、位置、通讯录、通话记录、短信、日历、身体传感器，也不读取 IMEI、Android ID 等设备标识；页面若请求摄像头或麦克风，会被直接拒绝。</li>
+                    <li>数据只在本机：设置与谱面缓存存放在应用私有目录，可在「存储管理」中清除，卸载即删除；不做统计上报，不接入广告或第三方统计 SDK。</li>
+                    <li>若系统开启了应用数据备份，上述数据可能随系统备份上传到你的云端账号，可在系统设置里关闭。</li>
+                    <li>APK 首次启动会弹一次权限说明，可展开逐项查看；你也可以随时在系统设置里撤回授权。</li>
+                </ul>
+            </section>
+
+            <section class="ab-sec">
+                <h4>致谢</h4>
+                <p>作者：YHS_233　·　代码辅助：DeepSeek</p>
+                <p>本站对第三方内容不承担事先审查义务；收到有效异议并核实后，将删除或断开相关链接。</p>
+                <p>感谢 osu! 社区、各镜像站维护者，以及所有把谱面做出来的 mapper。</p>
+            </section>
+        </div>
+
+        <div class="ab-foot">
+            <span class="ab-note">内容随版本更新，以线上为准</span>
+            <button class="ab-btn" data-ab-close>关闭</button>
+        </div>
+    </div>
+</div>
+
+<div id="modal-panel" style="display: none;">
+    <div class="modal-card">
+        <h3 id="modal-title">提示</h3>
+        <div id="modal-message" style="margin-bottom: 20px; line-height: 1.5;"></div>
+        <div class="modal-buttons" id="modal-buttons"></div>
+    </div>
+</div>
+
+    <script src="./js/core.js"></script>
+<script src="./js/beatmap.js"></script>
+<script src="./js/data.js"></script>
+<script src="./js/render.js"></script>
+<script src="./js/app.js"></script>
+
+
+<script src="./js/ui-chrome.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,13 @@
+# 统一换行符，避免跨平台 diff 噪音
+* text=auto eol=lf
+
+# 二进制资源
+*.wav   binary
+*.apk   binary
+*.png   binary
+*.jpg   binary
+*.zip   binary
+*.keystore binary
+
+# 第三方压缩库不打 diff
+*.min.js -diff linguist-vendored

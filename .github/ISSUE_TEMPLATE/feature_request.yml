@@ -1,0 +1,38 @@
+name: 功能建议
+description: 想要的新功能或改进
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        个人维护的项目，建议都会看，但不保证实现。
+        说清楚**要解决什么**比直接给方案更有用。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题
+      description: 现在哪里不顺手
+      placeholder: 手机上每次切难度都要先滚到底部
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你设想的做法
+      description: 有想法就写，没有也可以只写问题
+    validations:
+      required: false
+
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: 愿意自己动手吗
+      options:
+        - 只提建议
+        - 可以帮忙测试
+        - 愿意实现，需要指导
+    validations:
+      required: true
