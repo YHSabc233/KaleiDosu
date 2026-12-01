@@ -110,6 +110,7 @@
             <div class="config-item"><span class="lb"><svg class="ui-ic"><use href="#i-bell"/></svg> 音效</span> <span class="stepper" data-for="effectVol" data-step="0.1" data-unit="%"><button type="button" data-dir="-1" aria-label="音效音量减小">−</button><span id="effectVolTxt" class="vol-val">70%</span><button type="button" data-dir="1" aria-label="音效音量增大">+</button></span><input type="range" id="effectVol" class="vol-hidden" min="0" max="1" step="0.05" value="0.7"></div>
             <div class="config-item sound-item"><span class="lb"><svg class="ui-ic"><use href="#i-target"/></svg> 击中音</span> <select id="hitSoundSelect">
                 <option value="argonpro">ArgonPro</option>
+                <option value="argon">Argon</option>
                 <option value="kaleidosu">KaleiDosu</option>
                 <option value="click">Click</option>
                 <option value="maimai">Maimai</option>
@@ -165,9 +166,9 @@
         </div>
         <div class="dl-body">
             <div class="dl-field">
-                <label>谱面集 ID / 链接 / 曲名</label>
+                <label>谱面集 ID / 谱面 ID / 链接 / 曲名</label>
                 <input id="dlInput" type="text" placeholder="1234567　·　osu.ppy.sh 链接　·　曲名（如 千本桜）" spellcheck="false" autocomplete="off">
-                <div class="dl-hint">粘整条链接也行，会自动认出 ID；打曲名会列出搜索结果，点一条即可</div>
+                <div class="dl-hint">输入数字 ID 会先显示曲名、难度和模式；确认后再下载。也可粘 osu.ppy.sh 链接或按曲名搜索</div>
                 <div class="dl-search" id="dlSearch">
                     <div class="dl-search-list" id="dlSearchList"></div>
                     <div class="dl-search-foot">
@@ -362,7 +363,7 @@
                 <h4>格式与算法</h4>
                 <ul>
                     <li>谱面解析依照 osu! 官方 <code>.osu</code> 格式规范，hitsound 位掩码按 1 normal / 2 whistle / 4 finish / 8 clap 分层叠加。</li>
-                    <li>难度星级参考官方 star rating 算法实现，数值可能与游戏内存在细微差异。</li>
+                    <li>难度星级部分改编自 ppy/osu 的 MIT 许可算法实现，结果可能与游戏内存在差异；<a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">查看第三方许可声明</a>。</li>
                     <li>判定与计分为简化实现，不等同于 osu! 官方判定规则。</li>
                 </ul>
             </section>
@@ -372,7 +373,7 @@
                 <p class="ab-lead">使用本站即视为你已阅读、理解并同意本声明的全部内容；如不同意，请停止使用。</p>
                 <ul>
                     <li>本站系个人独立维护的<b>非商业性项目</b>，与 osu! 著作权人 ppy Pty Ltd、各谱面镜像站的运营方及 SEGA 均不存在隶属、代理、合作或授权关系。</li>
-                    <li>本站<b>不存储、不托管、不分发</b>任何谱面文件，仅提供指向第三方镜像站的检索与链接服务；谱面及其素材的著作权由 mapper、曲作者及其他权利人享有。</li>
+                    <li>本站服务器不托管或提供谱面文件；浏览器向你选择的第三方镜像站请求下载。客户端可能在你的设备本地缓存你导入或下载的谱面，以便最近播放恢复；谱面及其素材的著作权由 mapper、曲作者及其他权利人享有。</li>
                     <li>本站按「现状」提供，不对可用性、连续性及第三方内容的合法性、准确性作任何明示或默示的保证，并在法律允许的范围内不承担由此产生的赔偿责任。</li>
                     <li>游戏画面包含快速闪烁的光效与强节奏音频，有光敏性癫痫病史或心血管疾病者请谨慎使用。</li>
                     <li>本站对第三方内容<b>不承担事先审查义务</b>；权利人提出有效异议的，本站将在核实后及时删除或断开相关链接。</li>
@@ -383,9 +384,9 @@
             <section class="ab-sec">
                 <h4>隐私</h4>
                 <ul>
-                    <li>没有账号系统，不收集、不上传个人信息，不投放广告、不做用户画像、不接入统计 SDK。</li>
+                    <li>没有账号系统，不建立用户档案或搜索历史，不投放广告、不做用户画像、不接入统计 SDK。</li>
                     <li>偏好设置存于 <code>localStorage</code>、谱面缓存存于 <code>IndexedDB</code>，只在本机，可在「存储管理」清除。</li>
-                    <li>访问 CDN、镜像站与官方 API 时，对方可能记录你的 IP，这不属于本站的个人信息处理活动。</li>
+                    <li>搜索词和谱面 ID 会经本站 API 转发至 osu! 官方 API；托管平台、osu!、CDN 或镜像站可能按各自政策处理请求信息与访问日志。</li>
                 </ul>
                 <p class="ab-morelink">完整说明见 <a href="./legal.html#privacy">《隐私政策》</a>。</p>
             </section>
@@ -405,7 +406,7 @@
 
             <section class="ab-sec">
                 <h4>致谢</h4>
-                <p>作者：YHS_233　·　代码辅助：DeepSeek</p>
+                <p>作者：YHS_233　·　代码辅助：<a href="https://chat.deepseek.com/" target="_blank" rel="noopener noreferrer">DeepSeek</a> / <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a></p>
                 <p>本站对第三方内容不承担事先审查义务；收到有效异议并核实后，将删除或断开相关链接。</p>
                 <p>感谢 osu! 社区、各镜像站维护者，以及所有把谱面做出来的 mapper。</p>
             </section>

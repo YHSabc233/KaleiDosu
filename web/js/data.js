@@ -20,7 +20,7 @@
             return null;
         }
 
-        const DL_API_BASE = location.hostname === 'appassets.androidplatform.net'
+        const DL_API_BASE = location.hostname === 'appassets.androidplatform.net' || location.port === '8088' || /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/.test(location.hostname)
             ? 'https://kaleidosu.yhs233.top/api'
             : '/api';
         async function resolveBeatmapId(bid) {
@@ -190,6 +190,67 @@
                 list.appendChild(row);
             });
         }
+        let dlIdLookupCtrl = null, dlIdLookupSeq = 0;
+        let dlIdLookupFor = '', dlIdLookupInfo = null, dlIdLookupFailedFor = '';
+        const DL_MODE_FULL = { 0: 'osu!standard', 1: 'osu!taiko', 2: 'osu!catch', 3: 'osu!mania' };
+        function dlRenderIdPreview(kind, info, rawId) {
+            dlIdLookupFor = String(rawId); dlIdLookupInfo = { kind, info }; dlIdLookupFailedFor = '';
+            const list = dlSearchListEl();
+            list.innerHTML = '';
+            const isSet = kind === 'set';
+            const maps = isSet ? (info.Beatmaps || []) : [info];
+            const modes = [...new Set(maps.map(b => DL_MODE_FULL[b.Mode] || ('mode ' + b.Mode)))];
+            const stars = maps.map(b => Number(isSet ? b.Star : b.Star) || 0).filter(n => n > 0);
+            const starText = stars.length ? '★ ' + Math.min(...stars).toFixed(1) + (Math.max(...stars) > Math.min(...stars) ? '–' + Math.max(...stars).toFixed(1) : '') : '星级暂无';
+            const card = document.createElement('div'); card.className = 'dl-id-preview';
+            const cover = document.createElement('img'); cover.className = 'dl-s-cover'; cover.alt = ''; cover.loading = 'lazy';
+            cover.src = 'https://assets.ppy.sh/beatmaps/' + info.SetID + '/covers/list.jpg';
+            const main = document.createElement('div'); main.className = 'dl-s-main';
+            const title = document.createElement('div'); title.className = 'dl-s-name';
+            title.textContent = [info.Artist, info.Title].filter(Boolean).join(' — ') || '未知曲目';
+            const sub = document.createElement('div'); sub.className = 'dl-s-sub';
+            sub.textContent = [info.Creator ? '谱师：' + info.Creator : '', isSet ? maps.length + ' 个难度' : '难度：' + (info.Version || '未知'), modes.join(' / '), starText].filter(Boolean).join(' · ');
+            const ids = document.createElement('div'); ids.className = 'dl-s-sub';
+            ids.textContent = (isSet ? '谱面集 ID：' + info.SetID : '谱面 ID：' + (info.BeatmapID || rawId) + ' → 谱面集 ID：' + info.SetID);
+            main.append(title, sub, ids); card.append(cover, main);
+            const action = document.createElement('button'); action.type = 'button'; action.className = 'dl-id-preview-action';
+            action.textContent = isSet ? '确认此谱面集并下载' : '确认此难度并下载';
+            action.addEventListener('click', () => {
+                setDlTip(isSet ? '将下载谱面集 ' + info.SetID + '（' + maps.length + ' 个难度）。' : '将下载谱面集 ' + info.SetID + '，导入后切到「' + (info.Version || '所选') + '」难度。');
+                downloadOsz();
+            });
+            const wrap = document.createElement('div'); wrap.className = 'dl-id-preview-wrap';
+            wrap.append(card, action); list.appendChild(wrap);
+            dlOpenSearch();
+            dlSetSearchState(isSet ? '谱面集 ID' : '谱面 ID');
+        }
+        async function dlLookupNumericId(id) {
+            const seq = ++dlIdLookupSeq;
+            dlIdLookupFor = ''; dlIdLookupInfo = null; dlIdLookupFailedFor = '';
+            if (dlIdLookupCtrl) { try { dlIdLookupCtrl.abort(); } catch (e) {} }
+            dlIdLookupCtrl = new AbortController();
+            dlOpenSearch(); dlSearchListEl().innerHTML = '';
+            dlNoneRow('正在查询谱面信息…'); dlSetSearchState('查询中…');
+            const signal = dlIdLookupCtrl.signal;
+            try {
+                const setRes = await fetch(DL_API_BASE + '/beatmap?set=' + encodeURIComponent(id), { signal });
+                if (seq !== dlIdLookupSeq) return;
+                if (setRes.ok) {
+                    const setInfo = await setRes.json();
+                    if (setInfo && setInfo.SetID) { dlRenderIdPreview('set', setInfo, id); return; }
+                }
+                const mapRes = await fetch(DL_API_BASE + '/beatmap?id=' + encodeURIComponent(id), { signal });
+                if (seq !== dlIdLookupSeq) return;
+                if (!mapRes.ok) throw new Error(mapRes.status === 404 ? '没找到这个谱面 ID。' : '暂时无法查询谱面信息。');
+                const mapInfo = await mapRes.json();
+                if (!mapInfo || !mapInfo.SetID) throw new Error('暂时无法查询谱面信息。');
+                dlRenderIdPreview('beatmap', mapInfo, id);
+            } catch (e) {
+                if (e.name === 'AbortError' || seq !== dlIdLookupSeq) return;
+                dlIdLookupFailedFor = String(id);
+                dlNoneRow(e.message || '暂时无法查询谱面信息。'); dlSetSearchState('查询失败');
+            }
+        }
         function dlMarkActive() {
             const rows = document.querySelectorAll('#dlSearchList .dl-s-row');
             rows.forEach((r, i) => {
@@ -250,6 +311,15 @@
             dlClearPick();
             setDlTip('');
             const v = document.getElementById('dlInput').value.trim();
+            if (dlSearchCtrl) { try { dlSearchCtrl.abort(); } catch (e) {} }
+            dlSearchSeq++;
+            if (dlIdLookupCtrl) { try { dlIdLookupCtrl.abort(); } catch (e) {} }
+            dlIdLookupSeq++; dlIdLookupFor = ''; dlIdLookupInfo = null; dlIdLookupFailedFor = '';
+            if (/^\d+$/.test(v)) {
+                dlOpenSearch(); dlSetSearchState('');
+                dlSearchTimer = setTimeout(() => dlLookupNumericId(v), 350);
+                return;
+            }
             if (!v || dlLooksLikeIdOrLink(v)) { dlCloseSearch(); return; }
             if (!SEARCH_ENABLED) {
                 dlOpenSearch();
@@ -270,6 +340,8 @@
         function resetDlSearch() {
             clearTimeout(dlSearchTimer);
             if (dlSearchCtrl) { try { dlSearchCtrl.abort(); } catch (e) {} }
+            if (dlIdLookupCtrl) { try { dlIdLookupCtrl.abort(); } catch (e) {} }
+            dlIdLookupSeq++; dlIdLookupFor = ''; dlIdLookupInfo = null; dlIdLookupFailedFor = '';
             dlSearchHits = []; dlSearchView = []; dlActiveIdx = 0; dlPickedSet = null;
             dlSearchListEl().innerHTML = '';
             dlCloseSearch();
@@ -397,6 +469,16 @@
                 box.appendChild(row);
             });
         }
+        async function restoreRecentCache(file, title, label) {
+            setDlTip('正在从' + label + '恢复「' + title + '」…');
+            const loaded = await handleOszUpload(file);
+            if (loaded && beatmapFiles && beatmapFiles.length) {
+                setDlTip('已从' + label + '加载完成：「' + title + '」，共 ' + beatmapFiles.length + ' 个难度。');
+            } else {
+                setDlTip(label + '加载失败或没有可用难度，请重新下载或导入谱面。', true);
+            }
+        }
+
         async function useRecent(item) {
             if (dlBusy || !item) return;
             if (item.local) {
@@ -406,8 +488,7 @@
                         if (rec && rec.blob) {
                             const fname = rec.name || item.name || 'beatmap.osz';
                             lastLoadSource = { local: true, name: fname, file: new File([rec.blob], fname), cacheKey: item.cacheKey };
-                            setDlTip('正在从本地缓存恢复「' + (item.title || fname) + '」…');
-                            handleOszUpload(lastLoadSource.file);
+                            await restoreRecentCache(lastLoadSource.file, item.title || fname, '本地缓存');
                             return;
                         }
                     } catch (e) {}
@@ -421,8 +502,7 @@
                     if (rec && rec.blob) {
                         const fname = rec.name || (item.id + '.osz');
                         lastLoadSource = { id: item.id, name: fname, file: new File([rec.blob], fname), cacheKey: item.cacheKey };
-                        setDlTip('正在从缓存恢复「' + (item.title || item.id) + '」…');
-                        handleOszUpload(lastLoadSource.file);
+                        await restoreRecentCache(lastLoadSource.file, item.title || item.id, '谱面缓存');
                         return;
                     }
                 } catch (e) {}
@@ -529,6 +609,7 @@
 
         async function downloadOsz() {
             if (dlBusy) return;
+            clearTimeout(dlSearchTimer);
             const raw = document.getElementById('dlInput').value.trim();
             const inputEl = document.getElementById('dlInput');
             if (!raw) {
@@ -537,6 +618,18 @@
                 return;
             }
             let sid = parseSetId(raw);
+            if (/^\d+$/.test(raw)) {
+                if (dlIdLookupFor !== raw && dlIdLookupFailedFor !== raw) {
+                    setDlTip('先查询谱面信息，避免把谱面 ID 当成谱面集 ID 下载。');
+                    dlLookupNumericId(raw);
+                    return;
+                }
+                if (dlIdLookupInfo && dlIdLookupFor === raw && dlIdLookupInfo.kind === 'beatmap') {
+                    sid = dlIdLookupInfo.info.SetID;
+                    sharePendingVersion = dlIdLookupInfo.info.Version || null;
+                }
+                if (dlIdLookupFailedFor === raw) setDlTip('未能读取谱面信息，将按谱面集 ID 尝试下载。', true);
+            }
             if (!sid && /\/(b|beatmaps)\/\d+/i.test(raw)) {
                 // 单个谱面的链接不再代拆：直接让用户填数字（数字会自动识别两种 ID）
                 inputEl.classList.remove('dl-shake'); void inputEl.offsetWidth; inputEl.classList.add('dl-shake');
@@ -638,7 +731,7 @@
             }
 
             // 纯数字也可能其实是谱面 ID（镜像站只认谱面集 ID）：最后换算一次再重试
-            if (/^\d+$/.test(raw) && !dlRetryAfterResolve) {
+            if (/^\d+$/.test(raw) && !dlRetryAfterResolve && !(dlIdLookupInfo && dlIdLookupFor === raw && dlIdLookupInfo.kind === 'beatmap')) {
                 dlRetryAfterResolve = true;
                 const info = await resolveBeatmapId(+raw);
                 dlRetryAfterResolve = false;

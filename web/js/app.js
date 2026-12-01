@@ -626,10 +626,10 @@ endScrub();   // 键盘不会触发 change/mouseup，需手动收尾
                     };
                 }
                 const savedRaw = localStorage.getItem('osu_hit_sound_type');
-                // 旧值迁移：default / lazer → ArgonPro，soft（原合成音）→ KaleiDosu
-                const MIGRATE = { 'default': 'argonpro', 'lazer': 'argonpro', 'soft': 'kaleidosu' };
+                // 旧值迁移：default / lazer → ArgonPro；旧合成 soft → KaleiDosu
+                const MIGRATE = { 'default': 'argonpro', 'lazer': 'argonpro', 'soft': 'kaleidosu', 'argonpro-normal': 'argonpro', 'argonpro-soft': 'argonpro', 'argonpro-drum': 'argonpro' };
                 const saved = savedRaw ? (MIGRATE[savedRaw] || savedRaw) : null;
-                if (saved && ['argonpro', 'kaleidosu', 'click', 'maimai', 'custom'].includes(saved)) {
+                if (saved && ['argonpro', 'argon', 'kaleidosu', 'click', 'maimai', 'custom'].includes(saved)) {
                     currentHitSoundType = saved;
                     document.getElementById('hitSoundSelect').value = saved;
                     syncCSel(document.getElementById('hitSoundSelect'));

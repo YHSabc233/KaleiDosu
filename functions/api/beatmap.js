@@ -65,7 +65,7 @@ export async function onRequestGet(context) {
     try {
       const token = await getToken(env);
       const res = await fetch(SET_URL + setId, {
-        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', 'User-Agent': 'KaleiDosu/0.10.0 (https://kaleidosu.yhs233.top)' },
       });
       if (res.status === 404) return json({ error: '谱面集不存在' }, 404);
       if (!res.ok) return json({ error: '官方 API 返回 HTTP ' + res.status }, 502);
@@ -92,7 +92,7 @@ export async function onRequestGet(context) {
   try {
     const token = await getToken(env);
     const res = await fetch(BEATMAP_URL + raw, {
-      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', 'User-Agent': 'KaleiDosu/0.10.0 (https://kaleidosu.yhs233.top)' },
     });
 
     if (res.status === 404) return json({ error: '谱面不存在' }, 404);

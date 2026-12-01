@@ -70,7 +70,7 @@ function parseTaikoText(text) {
         if (type & 4) comboIndex++;
         var obj = {
             x: raw.x, y: raw.y, timeMs: raw.timeMs, type: type,
-            hitSound: raw.hitSound, comboIndex: comboIndex,
+            hitSound: raw.hitSound, normalSet: raw.normalSet, additionSet: raw.additionSet, comboIndex: comboIndex,
             status: 'active', fadeOutStartTime: 0, soundQueued: false
         };
 
@@ -424,12 +424,12 @@ function taikoSfxKey(obj) {
     return 'taiko-normal-hitnormal';
 }
 
-function taikoScheduleSound(mask, atMs, now, key) {
+function taikoScheduleSound(mask, atMs, now, key, normalSet, additionSet) {
     if (!audioCtx || !effectNode || isDraggingProgress) return;
     var due = now + audioCompMs;
     if (atMs < due - 400) return;
     var when = audioCtx.currentTime + (atMs - due) / (1000 * playRate);
-    playHitFeedbackSound(mask, Math.max(audioCtx.currentTime, when), key);
+    playHitFeedbackSound(mask, Math.max(audioCtx.currentTime, when), key, normalSet, additionSet);
 }
 
 /* ---------- 推进 ---------- */
@@ -477,7 +477,7 @@ function updateTaikoFrame(now, dt) {
             while (obj.nextRollSoundIndex <= tickCount) {
                 var soundTime = obj.timeMs + obj.nextRollSoundIndex * interval;
                 if (soundTime > horizon) break;
-                taikoScheduleSound(obj.hitSound || 1, soundTime, now, 'taiko-normal-hitnormal');
+                taikoScheduleSound(obj.hitSound || 1, soundTime, now, 'taiko-normal-hitnormal', obj.normalSet, obj.additionSet);
                 obj.nextRollSoundIndex++;
             }
             while (obj.nextRollComboIndex <= tickCount) {
@@ -494,13 +494,13 @@ function updateTaikoFrame(now, dt) {
             }
         } else if (obj.kind === 'swell') {
             if (!obj.soundQueued && obj.endTime <= horizon) {
-                taikoScheduleSound(obj.hitSound || 4, obj.endTime, now, 'taiko-normal-hitfinish');
+                taikoScheduleSound(obj.hitSound || 4, obj.endTime, now, 'taiko-normal-hitfinish', obj.normalSet, obj.additionSet);
                 obj.soundQueued = true;
             }
             if (now >= obj.endTime) taikoMarkHit(obj, now);
         } else {
             if (!obj.soundQueued && obj.timeMs <= horizon) {
-                taikoScheduleSound(obj.hitSound || 1, obj.timeMs, now, taikoSfxKey(obj));
+                taikoScheduleSound(obj.hitSound || 1, obj.timeMs, now, taikoSfxKey(obj), obj.normalSet, obj.additionSet);
                 obj.soundQueued = true;
             }
             if (now >= obj.timeMs) taikoMarkHit(obj, now);

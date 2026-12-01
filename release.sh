@@ -23,8 +23,8 @@ if ! echo "$VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
 fi
 
 cd "$WS"
-# 网页版要带上的文件：播放页 + 法律文档 + 更新日志 + 音效（第三方库走 CDN，不进 web/）
-WEB_FILES=("$WEB/index.html" "$WEB/legal.html" "$WEB/changelog.json" "$WEB/maimai_hit.wav")
+# 网页版/APK 要带上的文件：播放页 + 法律与第三方许可 + 更新日志 + 音效（第三方库走 CDN，不进 web/）
+WEB_FILES=("$WEB/index.html" "$WEB/legal.html" "$WEB/THIRD_PARTY_NOTICES.md" "$WEB/changelog.json" "$WEB/maimai_hit.wav")
 for f in "${WEB_FILES[@]}" "$WS/functions/api/search.js"; do
   [ -f "$f" ] || { echo "缺文件：${f#$WS/}" >&2; exit 1; }
 done
@@ -62,7 +62,7 @@ echo "== [2/3] 同步 assets 并更新版本号 =="
 # 先清空，避免删掉的文件残留
 rm -rf "$AND/assets"
 mkdir -p "$AND/assets"
-cp "${WEB_FILES[@]}" "$WEB/legal.html" "$AND/assets/"
+cp "${WEB_FILES[@]}" "$AND/assets/"
 cp -r "$WEB/css" "$WEB/js" "$WEB/img" "$WEB/audio" "$AND/assets/"
 cp "$AND/vendor/pixi.min.js" "$AND/vendor/jszip.min.js" "$AND/assets/"
 sed -i "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$CODE\"/; s/android:versionName=\"[^\"]*\"/android:versionName=\"$VER\"/" "$AND/AndroidManifest.xml"

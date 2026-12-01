@@ -964,15 +964,33 @@ function calcStar(map, clockRate) {
             return Math.min(start + 2000, OSU_MAX_TIME_MS);
         }
 
+        function parseSampleSet(value) {
+            const n = parseInt(value, 10);
+            if (n === 1 || n === 2 || n === 3) return n;
+            const s = String(value || '').trim().toLowerCase();
+            return s === 'normal' ? 1 : s === 'soft' ? 2 : s === 'drum' ? 3 : 0;
+        }
+
+        function parseObjectSampleSets(parts, type) {
+            let index = 5, offset = 0;
+            if (type & 2) index = 10;                 // slider hitSample
+            else if (type & 8) index = 6;            // spinner hitSample
+            else if (type & 128) offset = 1;         // mania hold: endTime precedes hitSample fields
+            const fields = String(parts[index] || '').split(':');
+            return { normalSet: parseSampleSet(fields[offset]), additionSet: parseSampleSet(fields[offset + 1]) };
+        }
+
         function parseBeatmapDocument(text) {
             const map = {
                 mode: 0, metadata: {}, difficulty: {}, hitObjects: [], breaks: [], bpm: null,
                 colours: [], kiai: [], kiaiChanges: [], timingPoints: [], svChanges: [],
+                sampleSet: 1, sampleSetChanges: [],
                 sliderMultiplier: 1.4, stackLeniency: 0.7
             };
             const rawHitObjects = [];
             const comboSlots = [];
             const timingPoints = [];
+            const sampleSetChanges = [];
             let section = '', sliderMultiplier = 1.4;
 
             for (let line of String(text || '').split(/\r?\n/)) {
@@ -994,6 +1012,8 @@ function calcStar(map, clockRate) {
                     else if (key === 'StackLeniency') {
                         const value = parseFloat(parts.slice(1).join(':').trim());
                         if (Number.isFinite(value) && value >= 0 && value <= 10) map.stackLeniency = value;
+                    } else if (key === 'SampleSet') {
+                        map.sampleSet = parseSampleSet(parts.slice(1).join(':')) || 1;
                     }
                 } else if (section === 'Metadata') {
                     const parts = line.split(':');
@@ -1019,6 +1039,7 @@ function calcStar(map, clockRate) {
                     if (parts.length < 2) continue;
                     const time = parseFloat(parts[0]), beatLength = parseFloat(parts[1]);
                     if (!Number.isFinite(time) || time < -60000 || time > OSU_MAX_TIME_MS) continue;
+                    sampleSetChanges.push({ time: time, sampleSet: parseSampleSet(parts[3]) });
                     if (Number.isFinite(beatLength) && beatLength >= 1 && beatLength <= 600000) timingPoints.push({ time: time, beatLength: beatLength });
                     else if (Number.isFinite(beatLength) && beatLength < 0) {
                         const multiplier = Math.min(10, Math.max(0.1, -100 / beatLength));
@@ -1043,17 +1064,30 @@ function calcStar(map, clockRate) {
                     const x = parseInt(parts[0], 10), y = parseInt(parts[1], 10);
                     const timeMs = parseFloat(parts[2]), type = parseInt(parts[3], 10);
                     const parsedHitSound = parseInt(parts[4], 10);
+                    const sampleSets = parseObjectSampleSets(parts, type);
                     if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > OSU_MAX_COORD || Math.abs(y) > OSU_MAX_COORD ||
                         !Number.isFinite(timeMs) || timeMs < -60000 || timeMs > OSU_MAX_TIME_MS ||
                         !Number.isInteger(type) || type < 0 || type > 255) continue;
                     rawHitObjects.push({
                         x: x, y: y, timeMs: timeMs, type: type,
                         hitSound: Number.isInteger(parsedHitSound) && parsedHitSound >= 0 && parsedHitSound <= 255 ? parsedHitSound : 0,
+                        normalSet: sampleSets.normalSet, additionSet: sampleSets.additionSet,
                         parts: parts
                     });
                 }
             }
 
+            sampleSetChanges.sort((a, b) => a.time - b.time);
+            let activeSampleSet = map.sampleSet || 1, sampleSetIndex = 0;
+            for (const raw of rawHitObjects.slice().sort((a, b) => a.timeMs - b.timeMs)) {
+                while (sampleSetIndex < sampleSetChanges.length && sampleSetChanges[sampleSetIndex].time <= raw.timeMs) {
+                    activeSampleSet = sampleSetChanges[sampleSetIndex].sampleSet || map.sampleSet || 1;
+                    sampleSetIndex++;
+                }
+                raw.normalSet = raw.normalSet || activeSampleSet;
+                raw.additionSet = raw.additionSet || raw.normalSet;
+            }
+            map.sampleSetChanges = sampleSetChanges;
             map.colours = comboSlots.filter(Boolean);
             timingPoints.sort((a, b) => a.time - b.time);
             map.timingPoints = timingPoints;
@@ -1082,9 +1116,9 @@ function calcStar(map, clockRate) {
             let comboCounter = 1, comboIndex = -1;
 
             for (const raw of map.rawHitObjects) {
-                const { x, y, timeMs: time, type, hitSound, parts } = raw;
+                const { x, y, timeMs: time, type, hitSound, normalSet, additionSet, parts } = raw;
                 if (type & 4) { comboCounter = 1; comboIndex++; }
-                const obj = { x, y, timeMs: time, type, hitSound, comboIndex, comboNumber: comboCounter,
+                const obj = { x, y, timeMs: time, type, hitSound, normalSet, additionSet, comboIndex, comboNumber: comboCounter,
                     status: 'active', fadeOutStartTime: 0, hitSoundPlayed: false, currentTick: -1 };
 
                 if (type & 1) {
@@ -1184,7 +1218,7 @@ function calcStar(map, clockRate) {
 
         // ================== 加载与状态 ==================
         async function handleOszUpload(e) {
-            const file = (e && e.target && e.target.files) ? e.target.files[0] : e; if (!file) return;
+            const file = (e && e.target && e.target.files) ? e.target.files[0] : e; if (!file) return false;
             updateStatus("正在分析谱面...");
             try {
                 const zip = await JSZip.loadAsync(file);
@@ -1229,7 +1263,7 @@ function calcStar(map, clockRate) {
                     }
                 }
                 
-                if (beatmapFiles.length === 0) { showModal('错误', '压缩包内没有当前已适配模式（osu!standard / taiko / catch / mania）的谱面。', [{ label: '确定' }]); updateStatus("加载失败"); return; }
+                if (beatmapFiles.length === 0) { showModal('错误', '压缩包内没有当前已适配模式（osu!standard / taiko / catch / mania）的谱面。', [{ label: '确定' }]); updateStatus("加载失败"); return false; }
                 const skippedSummary = skipped ? `；跳过未适配 Mode ${Array.from(skippedModes).join(', ')}` : '';
                 
                 beatmapFiles.sort((a, b) => (a.mode - b.mode) || ((a.starRating || 0) - (b.starRating || 0)));
@@ -1252,5 +1286,6 @@ function calcStar(map, clockRate) {
                 document.getElementById('startBtn').disabled = false; document.getElementById('fullscreenBtn').disabled = false;
                 loadDifficulty(0);
                 await rememberRecentFromLoad();
-            } catch (err) { updateStatus("解析失败: " + err.message); console.error(err); }
+                return true;
+            } catch (err) { updateStatus("解析失败: " + err.message); console.error(err); return false; }
         }

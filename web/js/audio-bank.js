@@ -38,6 +38,11 @@ var SFX = (function () {
         return true;
     }
 
+    function setPackOrder(names) {
+        packOrder = [];
+        for (var i = names.length - 1; i >= 0; i--) usePack(names[i]);
+    }
+
     // 同一个 key 可能有多级来源（皮肤 → ArgonPro → KaleiDosu 补齐），按顺序返回
     function resolveUrls(key) {
         var out = [];
@@ -173,6 +178,7 @@ var SFX = (function () {
         stopLoop: stopLoop,
         stopAllLoops: stopAllLoops,
         usePack: usePack,
+        setPackOrder: setPackOrder,
         preload: preload,
         preloadAll: preloadAll,
         has: has,
@@ -211,41 +217,49 @@ SFX.registerPack('kaleidosu', {
     'taiko-normal-hitwhistle': './audio/common/normal-hitwhistle.wav'
 });
 
-// ArgonPro 采样：ArgonPro 为主，其缺失/空文件由 Argon 补齐
-// （tools/build_argonpro_sfx.py 已按这个规则构建：裁静音、单声道、统一 -1dBFS）
-SFX.registerPack('argonpro', {
-    'normal-hitnormal': './audio/argonpro/normal-hitnormal.wav',
-    'normal-hitclap': './audio/argonpro/normal-hitclap.wav',
-    'normal-hitfinish': './audio/argonpro/normal-hitfinish.wav',
-    'normal-hitwhistle': './audio/argonpro/normal-hitwhistle.wav',
-    'normal-slidertick': './audio/argonpro/normal-slidertick.wav',
-    'normal-sliderslide': './audio/argonpro/normal-sliderslide.wav',
-    'normal-sliderwhistle': './audio/argonpro/normal-sliderwhistle.wav',
-    // taiko：don / kat 用 Argon 的 taiko 专用鼓音，大音符沿用 normal 组的 finish / whistle
-    'taiko-normal-hitnormal': './audio/argonpro/taiko-normal-hitnormal.wav',
-    'taiko-normal-hitclap': './audio/argonpro/taiko-normal-hitclap.wav',
-    // 大音符：taiko 皮肤规范没有独立键，这里从 Argon 的 don/kat 派生（低频增强 + 拉长）
-    'taiko-big-hitnormal': './audio/argonpro/taiko-big-hitnormal.wav',
-    'taiko-big-hitclap': './audio/argonpro/taiko-big-hitclap.wav',
-    'taiko-normal-hitfinish': './audio/argonpro/normal-hitfinish.wav',
-    'taiko-normal-hitwhistle': './audio/argonpro/normal-hitwhistle.wav'
-});
+// 原始 ArgonPro 与 Argon WAV 分层直接使用，不转码、不归一化。
+// ArgonPro 优先；同名源缺失时从 Argon 回退，再由 KaleiDosu 兜底。
+(function registerArgonPacks() {
+    var ap = './audio/argonpro/';
+    var argon = './audio/argon/';
+    var primary = {}, fallback = {};
+    ['normal', 'soft', 'drum'].forEach(function (setName) {
+        ['hitnormal', 'hitclap', 'hitfinish', 'hitwhistle', 'slidertick'].forEach(function (sound) {
+            primary[setName + '-' + sound] = ap + setName + '-' + sound + '.wav';
+        });
+        ['hitnormal', 'hitclap', 'hitfinish', 'hitwhistle', 'slidertick', 'sliderslide'].forEach(function (sound) {
+            fallback[setName + '-' + sound] = argon + setName + '-' + sound + '.wav';
+        });
+        if (setName !== 'drum') fallback[setName + '-sliderwhistle'] = argon + setName + '-sliderwhistle.wav';
+        ['hitnormal', 'hitclap'].forEach(function (sound) {
+            fallback['taiko-' + setName + '-' + sound] = argon + 'taiko-' + setName + '-' + sound + '.wav';
+        });
+        primary['taiko-' + setName + '-hitfinish'] = ap + setName + '-hitfinish.wav';
+        primary['taiko-' + setName + '-hitwhistle'] = ap + setName + '-hitwhistle.wav';
+        fallback['taiko-' + setName + '-hitfinish'] = argon + setName + '-hitfinish.wav';
+        fallback['taiko-' + setName + '-hitwhistle'] = argon + setName + '-hitwhistle.wav';
+    });
+    // ArgonPro 的 slider loops 是空占位文件；真实循环音直接走 Argon 原件。
+    fallback['normal-sliderslide'] = argon + 'normal-sliderslide.wav';
+    fallback['normal-sliderwhistle'] = argon + 'normal-sliderwhistle.wav';
+    fallback['soft-sliderslide'] = argon + 'soft-sliderslide.wav';
+    fallback['soft-sliderwhistle'] = argon + 'soft-sliderwhistle.wav';
+    fallback['drum-sliderslide'] = argon + 'drum-sliderslide.wav';
+    fallback['taiko-big-hitnormal'] = argon + 'taiko-strong-hitnormal.wav';
+    fallback['taiko-big-hitclap'] = argon + 'taiko-strong-hitclap.wav';
+    SFX.registerPack('argonpro', primary);
+    SFX.registerPack('argon', fallback);
+})();
 
 SFX.usePack('kaleidosu');
+SFX.usePack('argon');
 SFX.usePack('argonpro');
 
-// 切换「击中音」预设：决定哪个包优先
+// 切换「击中音」预设：谱面 sample set 决定 Argon 的 normal / soft / drum 采样。
 SFX.setPreset = function (preset) {
-    if (preset === 'kaleidosu') {
-        SFX.usePack('argonpro');   // 垫底：KaleiDosu 缺的键由 ArgonPro 补
-        SFX.usePack('kaleidosu');  // 置顶：优先用自制音
-    } else if (preset === 'argonpro') {
-        SFX.usePack('kaleidosu');
-        SFX.usePack('argonpro');
-    } else {
-        SFX.usePack('argonpro');
-        SFX.usePack('kaleidosu');
-    }
+    if (preset === 'kaleidosu') SFX.setPackOrder(['kaleidosu', 'argonpro', 'argon']);
+    else if (preset === 'argon') SFX.setPackOrder(['argon', 'kaleidosu']);
+    else SFX.setPackOrder(['argonpro', 'argon', 'kaleidosu']);
     SFX.resetCache();             // 换包：已解码采样全部作废，按新包顺序重载
     if (typeof audioCtx !== 'undefined' && audioCtx) SFX.preloadAll();
     return true;
@@ -259,7 +273,10 @@ SFX.setPreset = function (preset) {
     function boot() {
         if (!document.body) { setTimeout(boot, 50); return; }
         var keys = ['normal-hitnormal', 'normal-hitclap', 'normal-hitfinish', 'normal-hitwhistle', 'normal-slidertick', 'click', 'tail',
-            'taiko-normal-hitnormal', 'taiko-normal-hitclap', 'taiko-normal-hitfinish', 'taiko-normal-hitwhistle'];
+            'soft-hitnormal', 'soft-hitclap', 'soft-hitfinish', 'soft-hitwhistle', 'soft-slidertick',
+            'drum-hitnormal', 'drum-hitclap', 'drum-hitfinish', 'drum-hitwhistle', 'drum-slidertick',
+            'taiko-normal-hitnormal', 'taiko-normal-hitclap', 'taiko-soft-hitnormal', 'taiko-soft-hitclap',
+            'taiko-drum-hitnormal', 'taiko-drum-hitclap', 'taiko-normal-hitfinish', 'taiko-normal-hitwhistle'];
         var box = document.createElement('div');
         box.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:2147483000;background:rgba(12,12,18,.95);border:1px solid #ff66aa;padding:10px;font:12px/1.6 monospace;color:#eee;max-width:220px';
         var title = document.createElement('div');

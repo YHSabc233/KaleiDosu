@@ -35,6 +35,7 @@ function parseManiaText(text) {
         map.hitObjects.push({
             x: raw.x, timeMs: raw.timeMs, endTime: endTime, column: col,
             kind: isHold ? 'hold' : 'note', hitSound: raw.hitSound,
+            normalSet: raw.normalSet, additionSet: raw.additionSet,
             status: 'active', headHit: false
         });
     }
@@ -239,7 +240,7 @@ function updateManiaFrame(now, dt) {
             node.head.visible = false;
             combo++;
             comboPopAt = now;
-            playHitFeedbackSound(obj.hitSound || 1);
+            playHitFeedbackSound(obj.hitSound || 1, null, null, obj.normalSet, obj.additionSet);
             addHitBurstAnimation(node.cont.position.x, judge, maniaColorOf(obj), now);
         }
         if (obj.endTime <= now) {

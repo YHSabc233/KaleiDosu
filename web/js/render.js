@@ -30,28 +30,56 @@
             o.start(t); o.stop(t + (opt.stop || dur + 0.01));
         }
 
-        // mask → osu! 皮肤的 normal 组音色；优先级 finish > clap > whistle > normal
-        function normalHitKeyForMask(mask) {
-            if (mask & 4) return 'normal-hitfinish';
-            if (mask & 8) return 'normal-hitclap';
-            if (mask & 2) return 'normal-hitwhistle';
-            return 'normal-hitnormal';
+        function sampleSetName(value) {
+            return value === 2 ? 'soft' : value === 3 ? 'drum' : 'normal';
         }
 
-        // 重制音效 (Web Audio 合成)
-        // mask：谱面 hitsound 位（1=normal 2=whistle 4=finish 8=clap），用于分层叠加
-        // key：可选，模式可以指定自己的音效（如 taiko 的 don / kat），
-        // 采样包里没有这个 key 时自动落回默认合成音，不影响现有行为。
-        function playHitFeedbackSound(mask, at, key) {
+        function usesArgonSampleSets() {
+            return currentHitSoundType === 'argonpro' || currentHitSoundType === 'argon';
+        }
+
+        // hitsound 的基础音使用 normalSet，whistle / finish / clap 使用 additionSet。
+        function normalHitKeyForMask(mask, normalSet, additionSet) {
+            let suffix = 'hitnormal', set = normalSet;
+            if (mask & 4) { suffix = 'hitfinish'; set = additionSet; }
+            else if (mask & 8) { suffix = 'hitclap'; set = additionSet; }
+            else if (mask & 2) { suffix = 'hitwhistle'; set = additionSet; }
+            return sampleSetName(set) + '-' + suffix;
+        }
+
+        function resolveMapSoundKey(key, mask, normalSet, additionSet) {
+            if (!key) return normalHitKeyForMask(mask, normalSet, additionSet);
+            if (key.indexOf('taiko-big-') === 0) return key;
+            if (key.indexOf('taiko-normal-') === 0) {
+                const suffix = key.slice('taiko-normal-'.length);
+                const set = /^(hitnormal)$/.test(suffix) ? normalSet : additionSet;
+                return 'taiko-' + sampleSetName(set) + '-' + suffix;
+            }
+            return key;
+        }
+
+        // mask：谱面 hitsound 位（1=normal 2=whistle 4=finish 8=clap）。
+        // key：模式专用键；normalSet / additionSet 由 .osu General、TimingPoints、HitObjects 合成。
+        function playHitFeedbackSound(mask, at, key, normalSet, additionSet) {
             if (isDraggingProgress || !audioCtx || !effectNode) return;   // 拖动中不发声
             const m = (typeof mask === 'number' && mask > 0) ? mask : 1;
             // at：绝对 ctx 时刻；不传就立即发声（滑动折返、手动触发等路径）
             const base = (at != null && isFinite(at)) ? Math.max(audioCtx.currentTime, at) : audioCtx.currentTime;
 
-            // 采样优先：自定义文件与 maimai 另有分支，这里只管内置音色
+            // 采样优先：自定义文件与 maimai 另有分支。
             if (typeof SFX !== 'undefined' && currentHitSoundType !== 'custom') {
-                const sfxKey = key || (currentHitSoundType === 'soft' ? 'soft-hitnormal'
-                    : currentHitSoundType === 'click' ? 'click' : normalHitKeyForMask(m));
+                const selectedNormalSet = usesArgonSampleSets() ? normalSet : 1;
+                const selectedAdditionSet = usesArgonSampleSets() ? additionSet : 1;
+                if ((currentHitSoundType !== 'maimai' || !maimaiHitBuffer) && (usesArgonSampleSets() || currentHitSoundType === 'kaleidosu') && !key) {
+                    // osu! 总是播放基础 hitnormal；whistle / finish / clap 按 additionSet 叠加。
+                    SFX.play(sampleSetName(selectedNormalSet) + '-hitnormal', { at: base, jitter: true });
+                    if (m & 2) SFX.play(sampleSetName(selectedAdditionSet) + '-hitwhistle', { at: base, jitter: true });
+                    if (m & 4) SFX.play(sampleSetName(selectedAdditionSet) + '-hitfinish', { at: base, jitter: true });
+                    if (m & 8) SFX.play(sampleSetName(selectedAdditionSet) + '-hitclap', { at: base, jitter: true });
+                    return;
+                }
+                const sfxKey = currentHitSoundType === 'click' ? 'click'
+                    : resolveMapSoundKey(key, m, selectedNormalSet, selectedAdditionSet);
                 if (currentHitSoundType !== 'maimai' || !maimaiHitBuffer) {
                     if (SFX.play(sfxKey, { at: base, jitter: true })) return;
                 }
@@ -100,9 +128,10 @@
         }
 
 // 滑条 tick 音：音量远低于打击音
-        function playSliderTick() {
+        function playSliderTick(sampleSet) {
             if (isDraggingProgress || !audioCtx || !effectNode) return;
-            if (typeof SFX !== 'undefined' && SFX.play('normal-slidertick', { jitter: true })) return;
+            const tickSet = usesArgonSampleSets() ? sampleSetName(sampleSet) : 'normal';
+            if (typeof SFX !== 'undefined' && SFX.play(tickSet + '-slidertick', { jitter: true })) return;
             const now = audioCtx.currentTime;
             try {
                 synthTone({ type: 'square', from: 1650, to: 1250, gain: 0.05, dur: 0.03, freqDur: 0.018, stop: 0.035 });
@@ -110,19 +139,19 @@
         }
 
 // 滑条尾音
-        function playSliderTail() {
+        function playSliderTail(sampleSet, at) {
             if (isDraggingProgress || !audioCtx || !effectNode) return;
-            // osu! 里滑条尾音就是尾部的 hitnormal；用当前音效包自己的，
-            // 免得 ArgonPro 模式下混进 KaleiDosu 的合成尾音
+            const when = (at != null && isFinite(at)) ? Math.max(audioCtx.currentTime, at) : audioCtx.currentTime;
+            // osu! 里滑条尾音是尾部 hitnormal，并沿用该物件的 normal sample set。
             if (typeof SFX !== 'undefined') {
+                const tailSet = usesArgonSampleSets() ? sampleSetName(sampleSet) : 'normal';
                 const tailKey = currentHitSoundType === 'custom' ? null
-                    : currentHitSoundType === 'click' ? 'click' : 'normal-hitnormal';
-                if (tailKey && SFX.play(tailKey, { gain: 0.75, jitter: true })) return;
+                    : currentHitSoundType === 'click' ? 'click' : tailSet + '-hitnormal';
+                if (tailKey && SFX.play(tailKey, { at: when, gain: 0.75, jitter: true })) return;
             }
-            if (typeof SFX !== 'undefined' && SFX.play('tail')) return;
-            const now = audioCtx.currentTime;
+            if (typeof SFX !== 'undefined' && SFX.play('tail', { at: when })) return;
             try {
-                synthTone({ type: 'sine', from: 700, to: 330, gain: 0.26, dur: 0.1, freqDur: 0.08, stop: 0.13 });
+                synthTone({ type: 'sine', from: 700, to: 330, gain: 0.26, dur: 0.1, freqDur: 0.08, stop: 0.13, at: when });
             } catch (e) { }
         }
 

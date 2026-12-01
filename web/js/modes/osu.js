@@ -59,7 +59,7 @@ function resetOsuModeState(map) {
     apCursorY = 192;
     apSpinAngle = 0;
     hitObjects = map.hitObjects.map(function (obj) {
-        return { ...obj, _tickTimes: null, _nextTick: 0, _comboTick: 0, status: 'active', fadeOutStartTime: 0, hitSoundPlayed: false, soundQueued: false, sliderStarted: false, currentTick: -1, lastTickIdx: -1 };
+        return { ...obj, _tickTimes: null, _nextTick: 0, _comboTick: 0, status: 'active', fadeOutStartTime: 0, hitSoundPlayed: false, soundQueued: false, soundWhen: null, tailSoundQueued: false, sliderStarted: false, currentTick: -1, lastTickIdx: -1 };
     });
     breaks = map.breaks || [];
 }
@@ -67,28 +67,48 @@ function resetOsuModeState(map) {
 function passOsuObject(object, now) {
     object.status = 'hit';
     object.fadeOutStartTime = now;
-    if (!object.soundQueued) playHitFeedbackSound(object.hitSound);
+    if (!object.soundQueued) playHitFeedbackSound(object.hitSound, null, null, object.normalSet, object.additionSet);
     combo++;
     comboPopAt = now;
     addHitBurstAnimation(object.x || 256, object.y || 192, osuColorOf(object), now);
 }
 
 function updateOsuFrame(now, dt) {
-// 打击音：提前一小段把即将发生的音排进音频时间线（而不是等“该响”的那一帧才发声），
-// 消掉 0~16ms 的帧对齐误差；超出窗口的旧物件只作废，不补放，避免卡顿后一次性倾倒。
-            if (audioCompMs > 1 && audioCtx) {
+// 打击音与 slider 尾音：提前排进同一条 Web Audio 时间线，避免依赖动画帧触发。
+// 头尾分别按物件时间排程；超出窗口的旧物件只作废，不补放，避免卡顿后一次性倾倒。
+            if (audioCtx) {
                 const due = now + audioCompMs;                 // 已经“该发声”的谱面时刻
                 const horizon = due + 60;                      // 向前看 60ms，留出调度余量
                 for (let i = 0; i < hitObjects.length; i++) {
                     const c = hitObjects[i];
                     if (c.timeMs > horizon) break;             // 时间有序
-                    if (c.soundQueued || c.status !== 'active') continue;
-                    if (c.timeMs < due - 400) { c.soundQueued = true; continue; }
-                    if (c.kind === 'spinner') continue;        // 转盘有独立的发声时机
-                    const leadMs = c.timeMs - due;             // 距“应发声”还有多久
-                    const when = audioCtx.currentTime + leadMs / (1000 * playRate);
-                    playHitFeedbackSound(c.hitSound, Math.max(audioCtx.currentTime, when));
-                    c.soundQueued = true;
+                    if (c.status !== 'active') continue;
+
+                    if (!c.soundQueued && c.kind !== 'spinner') {
+                        if (c.timeMs < due - 400) c.soundQueued = true; // 卡顿太久则不补播旧头音
+                        else {
+                            const headWhen = Math.max(audioCtx.currentTime,
+                                audioCtx.currentTime + (c.timeMs - due) / (1000 * playRate));
+                            playHitFeedbackSound(c.hitSound, headWhen, null, c.normalSet, c.additionSet);
+                            c.soundQueued = true;
+                            c.soundWhen = headWhen;
+                        }
+                    }
+
+                    // slider 尾音也预排；短 slider 的头尾可以在同一帧被发现，仍保持准确间隔。
+                    if (c.kind === 'slider' && !c.tailSoundQueued && c.endTime <= horizon) {
+                        if (c.endTime < due - 400) c.tailSoundQueued = true;
+                        else {
+                            let tailWhen = Math.max(audioCtx.currentTime,
+                                audioCtx.currentTime + (c.endTime - due) / (1000 * playRate));
+                            if (Number.isFinite(c.soundWhen)) {
+                                const spanMs = Math.max(0, c.endTime - c.timeMs);
+                                tailWhen = Math.max(tailWhen, c.soundWhen + spanMs / (1000 * playRate));
+                            }
+                            playSliderTail(c.normalSet, tailWhen);
+                            c.tailSoundQueued = true;
+                        }
+                    }
                 }
             }
 
@@ -120,7 +140,7 @@ function updateOsuFrame(now, dt) {
 
                         if (!apTarget.hitSoundPlayed) {
 // 头音已由预播管线送出，这里只补标记
-                            if (!apTarget.soundQueued) playHitFeedbackSound(apTarget.hitSound);
+                            if (!apTarget.soundQueued) playHitFeedbackSound(apTarget.hitSound, null, null, apTarget.normalSet, apTarget.additionSet);
                             apTarget.hitSoundPlayed = true;
                             apTarget.currentTick = 0;
                             combo++; comboPopAt = now;      // 滑条头计连击
@@ -129,28 +149,38 @@ function updateOsuFrame(now, dt) {
                         const nextTick = Math.floor(elapsed / apTarget.duration);
                         if (nextTick > apTarget.currentTick) {
                             if (nextTick < apTarget.repeat) {
-                                playHitFeedbackSound(); // 折返点音效
+                                playHitFeedbackSound(1, null, null, apTarget.normalSet, apTarget.additionSet); // 折返点音效
                                 combo++; comboPopAt = now;      // 每次折返计一次连击
                             }
                             apTarget.currentTick = nextTick;
                         }
 // 段内 tick：位置按「每段从路径起点算」预生成，与 osu! 的 tick 生成一致
                         osuPumpSliderTicks(apTarget, now);
-                        // 滑行音：整条滑条持续低音量循环，结束/折返不打断
+                        // 滑行音按 normalSet 选择，whistle 叠层按 additionSet 选择。
+                        const slideSet = usesArgonSampleSets() ? sampleSetName(apTarget.normalSet) : 'normal';
+                        const wantedWhistleSet = usesArgonSampleSets() ? sampleSetName(apTarget.additionSet) : 'normal';
+                        // Argon/ArgonPro 都没有 drum-sliderwhistle 实音频，按皮肤缺项回落到 normal 循环音。
+                        const whistleSet = wantedWhistleSet === 'drum' ? 'normal' : wantedWhistleSet;
+                        const slideKey = slideSet + '-sliderslide', whistleKey = whistleSet + '-sliderwhistle';
                         if (typeof SFX !== 'undefined' && SFX.startLoop) {
-                            SFX.startLoop('normal-sliderslide', { gain: SLIDE_LOOP_GAIN });
-                            // 谱面在这个滑条上标了 whistle（hitsound 位 2）时再叠一层
+                            SFX.startLoop(slideKey, { gain: SLIDE_LOOP_GAIN });
                             if (apTarget.hitSound & 2) {
-                                SFX.startLoop('normal-sliderwhistle', { gain: SLIDE_WHISTLE_GAIN });
+                                SFX.startLoop(whistleKey, { gain: SLIDE_WHISTLE_GAIN });
                             } else if (SFX.stopLoop) {
-                                SFX.stopLoop('normal-sliderwhistle');
+                                SFX.stopLoop(whistleKey);
                             }
                         }
                     } else {
-                        playSliderTail();
+                        if (!apTarget.tailSoundQueued) {
+                            playSliderTail(apTarget.normalSet);
+                            apTarget.tailSoundQueued = true;
+                        }
                         if (typeof SFX !== 'undefined' && SFX.stopLoop) {
-                            SFX.stopLoop('normal-sliderslide');
-                            SFX.stopLoop('normal-sliderwhistle');
+                            const slideSet = usesArgonSampleSets() ? sampleSetName(apTarget.normalSet) : 'normal';
+                            const wantedWhistleSet = usesArgonSampleSets() ? sampleSetName(apTarget.additionSet) : 'normal';
+                            const whistleSet = wantedWhistleSet === 'drum' ? 'normal' : wantedWhistleSet;
+                            SFX.stopLoop(slideSet + '-sliderslide');
+                            SFX.stopLoop(whistleSet + '-sliderwhistle');
                         }
                         passOsuObject(apTarget, now);
                         apTarget = null;
@@ -167,7 +197,7 @@ function updateOsuFrame(now, dt) {
                         const r = 135;
                         apCursorX = OSU_W/2 + Math.cos(apSpinAngle) * r;
                         apCursorY = OSU_H/2 + Math.sin(apSpinAngle) * r;
-                        if (!apTarget.hitSoundPlayed) { playHitFeedbackSound(); apTarget.hitSoundPlayed = true; }
+                        if (!apTarget.hitSoundPlayed) { playHitFeedbackSound(apTarget.hitSound, null, null, apTarget.normalSet, apTarget.additionSet); apTarget.hitSoundPlayed = true; }
 // 风声随进度渐强
                         if (!spinWind) startSpinWind();
                         if (spinWind) spinWind.gain.gain.setTargetAtTime(0.06 + 0.08 * p, audioCtx.currentTime, 0.25);
@@ -240,7 +270,7 @@ function osuPumpSliderTicks(slider, now) {
 
     const horizon = now + audioCompMs + 60;
     while (slider._nextTick < times.length && times[slider._nextTick] <= horizon) {
-        osuScheduleTick(times[slider._nextTick], now);
+        osuScheduleTick(times[slider._nextTick], now, slider.normalSet);
         slider._nextTick++;
     }
 
@@ -252,13 +282,14 @@ function osuPumpSliderTicks(slider, now) {
     }
 }
 
-function osuScheduleTick(atMs, now) {
+function osuScheduleTick(atMs, now, sampleSet) {
     if (isDraggingProgress || !audioCtx || !effectNode) return;
     const due = now + audioCompMs;
     const when = audioCtx.currentTime + (atMs - due) / (1000 * playRate);
     const at = Math.max(audioCtx.currentTime, when);
-    if (typeof SFX !== 'undefined' && SFX.play('normal-slidertick', { at: at, jitter: true })) return;
-    playSliderTick();
+    const tickSet = usesArgonSampleSets() ? sampleSetName(sampleSet) : 'normal';
+    if (typeof SFX !== 'undefined' && SFX.play(tickSet + '-slidertick', { at: at, jitter: true })) return;
+    playSliderTick(sampleSet);
 }
 
 // 滑条 tick 间隔：osu! 的 tick 间距换算成时间就是 beatLength / SliderTickRate

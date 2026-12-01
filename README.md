@@ -17,7 +17,7 @@
 - **安卓客户端**：同一套页面装进 WebView，可以直接读手机里的 `.osz`
 - **音画对齐**：Web Audio 单一时钟驱动，输出延迟按设备实测补偿
 
-当前支持 **osu!standard** 与 **osu!taiko** 的自动演示；catch / mania 暂未适配。
+当前支持 **osu!standard、osu!taiko、osu!catch 与 osu!mania** 的自动演示。
 
 ## 本地运行
 
@@ -75,6 +75,7 @@ web/               部署时上传的就是这个目录
   css/               theme.css 变量与组件 · layout.css 骨架 · panels.css 弹层
   js/                core 基础设施 · beatmap 共用解析 · data 下载缓存 · render 渲染 · app 交互 · modes/registry 分派与 modes/osu、modes/taiko 模式实现
   legal.html         用户协议与隐私政策
+  THIRD_PARTY_NOTICES.md  第三方许可声明
   changelog.json     应用内更新日志
   maimai_hit.wav     Maimai 打击音
 functions/         Cloudflare Pages Functions
@@ -118,7 +119,7 @@ dev/               开发笔记、UI 原型、测试脚本（不参与发布）
 
 ## 致谢
 
-- [ppy/osu](https://github.com/ppy/osu) — 难度星级的算法参考（MIT）
+- [ppy/osu](https://github.com/ppy/osu) — 难度星级算法移植（MIT，许可文本见 [`web/THIRD_PARTY_NOTICES.md`](web/THIRD_PARTY_NOTICES.md)）
 - [PixiJS](https://pixijs.com) — 渲染
 - [JSZip](https://stuk.github.io/jszip/) — 解压 `.osz`
 - 各谱面镜像站：Sayobot、Nerinyan、Catboy、osu.direct
@@ -126,6 +127,6 @@ dev/               开发笔记、UI 原型、测试脚本（不参与发布）
 
 ## 声明
 
-本项目不存储、不托管、不分发任何谱面文件，所有下载都由你的浏览器直连第三方镜像站。谱面版权归各自作者所有，请勿用于商业用途。
+本站服务器不托管或提供谱面文件；在线下载由浏览器直连第三方镜像站。客户端可能将你导入或下载的谱面暂存在设备本地 IndexedDB，以便恢复播放。谱面版权归各自权利人所有，使用者应遵守权利人及镜像站规则。
 
 `maimai_hit.wav` 取自 maimai（舞萌）游戏内打击音，版权归 SEGA 所有，仅作非商业客串使用。

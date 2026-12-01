@@ -4,27 +4,32 @@
     {
       "version": "0.10.0",
       "date": "2026-12-01",
-      "summary": "四模式播放、按 osu! 官方源码移植的星级、音效系统重做，一次性到位。",
+      "summary": "一次核心架构重构：拆分四模式渲染，重做音效链路，并补齐 taiko、catch、mania 自动演示。",
       "groups": [
+        {
+          "tag": "重构",
+          "items": [
+            "谱面渲染改为按模式拆分的模块架构，由注册表统一分派；四种模式共用解析流程，降低模式逻辑之间的耦合。",
+            "taiko 播放与渲染整体重写：滚动速度按 BPM 和绿线 SV 驱动，复用渲染节点，并修正长条尾部显示。",
+            "音效链路重做：由代码合成切换为文件采样，统一管理打击音、鼓音和滑条音资源。",
+            "重调音量与限幅处理，提升默认可听度，并在多层音效叠加时避免过载。"
+          ]
+        },
         {
           "tag": "新增",
           "items": [
-            "osu!taiko、osu!catch、osu!mania 三种模式接入自动演示：taiko 红蓝鼓点/滚奏/气球，catch 水果/汁滴/香蕉与自动接盘，mania 多键数音符与长条。",
-            "难度列表改用四个模式图标区分，图标紧贴星级。",
-            "taiko / catch / mania 星级按 ppy/osu 官方源码移植，抽样校验误差在 0.03 星内。",
-            "音效从代码合成改为文件采样，内置 ArgonPro（来自 osu!lazer）与 KaleiDosu 两套音色，可切换。",
-            "taiko 四层鼓音：don / kat / 大 don / 大 kat 各自独立。",
-            "standard 滑条音补齐：滑行循环音、whistle 叠层，tick 按谱面 tickRate 与 SV 生成，并计入连击。",
-            "脚本出错时在页面顶部直接显示红条提示，不再无声黑屏。"
+            "新增 osu!taiko、osu!catch、osu!mania 自动演示，覆盖鼓点与滚奏、水果接盘、多键音符与长条。",
+            "taiko / catch / mania 星级移植自 ppy/osu 官方源码；难度列表新增模式图标，便于辨认。",
+            "ArgonPro 与 Argon 音效可分别选择；各自的 Normal / Soft / Drum 采样均按谱面 sample set 自动选用，并覆盖 hit、附加音、滑条与 taiko 鼓音。",
+            "taiko 的 don、kat、大 don、大 kat 分层播放。",
+            "补齐 standard 滑条滑行音、whistle 叠层与 tick 音，并按谱面 tickRate 和 SV 处理。",
+            "脚本出错时在页面顶部显示提示，便于发现问题。"
           ]
         },
         {
           "tag": "变更",
           "items": [
-            "谱面解析与渲染拆分为按模式分派的架构（modes/ 注册表），四种模式共用同一解析器。",
-            "taiko 播放器整体重写：滚动速度按 BPM 与绿线 SV 决定，节点池化，长条尾巴不再凭空消失。",
-            "音量链重调：音效默认响度明显提升，限幅器只在多层叠加时兜底。",
-            "击中音预设改为 ArgonPro（默认）/ KaleiDosu / Click / Maimai / Custom，旧存档自动迁移。"
+            "击中音预设整理为 ArgonPro（默认）/ KaleiDosu / Click / Maimai / Custom，旧存档自动迁移。"
           ]
         },
         {

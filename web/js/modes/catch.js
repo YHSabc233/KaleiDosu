@@ -66,7 +66,7 @@ function parseCatchText(text) {
         if (type & 4) comboIndex++;
         var obj = {
             x: raw.x, y: raw.y, timeMs: raw.timeMs, type: type,
-            hitSound: raw.hitSound, comboIndex: comboIndex, status: 'active'
+            hitSound: raw.hitSound, normalSet: raw.normalSet, additionSet: raw.additionSet, comboIndex: comboIndex, status: 'active'
         };
         if (type & 1) {
             obj.kind = 'fruit';
@@ -104,7 +104,7 @@ function parseCatchText(text) {
             if (!(total > 0)) continue;
             out.push({
                 x: o.x, timeMs: o.timeMs, kind: 'fruit',
-                comboIndex: o.comboIndex, hitSound: o.hitSound, status: 'active'
+                comboIndex: o.comboIndex, hitSound: o.hitSound, normalSet: o.normalSet, additionSet: o.additionSet, status: 'active'
             });
             var count = Math.max(1, Math.min(40, Math.ceil(total / 110)));
             for (var k = 1; k <= count; k++) {
@@ -113,7 +113,7 @@ function parseCatchText(text) {
                 var p = catchPathAt(o.points, ratio);
                 out.push({
                     x: p.x, timeMs: t, kind: 'droplet',
-                    comboIndex: o.comboIndex, hitSound: 0, status: 'active'
+                    comboIndex: o.comboIndex, hitSound: 0, normalSet: o.normalSet, additionSet: o.additionSet, status: 'active'
                 });
             }
         } else if (o.kind === 'spinner') {
@@ -122,13 +122,13 @@ function parseCatchText(text) {
             for (var at = o.timeMs + 100; at < o.endTime - 80; at += 145, n++) {
                 out.push({
                     x: catchBananaX(o.timeMs + n * 977), timeMs: at, kind: 'banana',
-                    comboIndex: o.comboIndex, hitSound: 1, status: 'active'
+                    comboIndex: o.comboIndex, hitSound: 1, normalSet: o.normalSet, additionSet: o.additionSet, status: 'active'
                 });
             }
         } else if (o.kind === 'fruit') {
             out.push({
                 x: o.x, timeMs: o.timeMs, kind: 'fruit',
-                comboIndex: o.comboIndex, hitSound: o.hitSound, status: 'active'
+                comboIndex: o.comboIndex, hitSound: o.hitSound, normalSet: o.normalSet, additionSet: o.additionSet, status: 'active'
             });
         }
     }
@@ -363,11 +363,11 @@ function updateCatchFrame(now, dt) {
                 hideCatchNode(i);
                 addHitBurstAnimation(obj.x, CATCH_LINE_Y, 0xffffff, now);
                 if (obj.kind === 'droplet') {
-                    playSliderTick();
+                    playSliderTick(obj.normalSet);
                 } else if (obj.kind === 'banana') {
                     synthTone({ type: 'triangle', from: 520, to: 320, gain: 0.16, dur: 0.07, stop: 0.09 });
                 } else {
-                    playHitFeedbackSound(obj.hitSound || 1);
+                    playHitFeedbackSound(obj.hitSound || 1, null, null, obj.normalSet, obj.additionSet);
                 }
                 if (obj.kind !== 'banana') { combo++; comboPopAt = now; }
             } else {

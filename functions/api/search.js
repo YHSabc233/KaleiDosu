@@ -110,7 +110,7 @@ export async function onRequestGet(context) {
       headers: {
         'Authorization': 'Bearer ' + token,
         'Accept': 'application/json',
-        'User-Agent': 'osuweb-search/1.0',
+        'User-Agent': 'KaleiDosu/0.10.0 (https://kaleidosu.yhs233.top)',
       },
     });
     if (!res.ok) return json({ error: '官方搜索失败: HTTP ' + res.status, build: BUILD }, 502);
