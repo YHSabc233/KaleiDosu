@@ -1,5 +1,5 @@
 /* 核心：DOM 缓存、常量、自定义下拉、全局状态、通用工具 */
-const APP_VERSION = '0.9.25';   // 发布时与 index.html 的 ?v= 同步修改
+const APP_VERSION = '0.10.0';   // 发布时与 index.html 的 ?v= 同步修改
         // ================== DOM 元素缓存 ==================
         const els = {
             canvas: document.getElementById('gameCanvas'),
@@ -183,9 +183,12 @@ const APP_VERSION = '0.9.25';   // 发布时与 index.html 的 ?v= 同步修改
         // ================== 核心变量 ==================
         let beatmapFiles = [], currentMap = null, hitObjects = [], breaks = [];
         let audioBlobUrl = null, videoBlobUrl = null, audio = null, bgImage = null;
-        let customHitSound = null, customHitSoundBuffer = null, currentHitSoundType = 'default';
+        let customHitSound = null, customHitSoundBuffer = null, currentHitSoundType = 'argonpro';
         let maimaiHitBuffer = null, maimaiHitLoading = false;
         let audioCtx = null, effectNode = null, noiseBuffer = null;
+        // 短瞬态打击音与整轨音乐的感知响度差得远，统一在这里补偿；
+        // 滑块仍是 0–100%，只是 100% 对应 makeup 倍增益。
+        const EFFECT_GAIN_MAKEUP = 1.8;
         
         // 时钟系统
         let gameActive = false, isPaused = false, isDraggingProgress = false;
@@ -428,18 +431,22 @@ let spinWind = null;     // 转盘风声节点
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
                 effectNode = audioCtx.createGain();
-                effectNode.gain.value = parseFloat(document.getElementById('effectVol').value);
-                // 打击音是瞬态，密度高时多个采样叠加会削波；串一个软限幅压住尖峰
+                // 音效是短瞬态，和整轨音乐比感知响度低得多，这里给固定补偿
+                effectNode.gain.value = parseFloat(document.getElementById('effectVol').value) * EFFECT_GAIN_MAKEUP;
+                // 只在高密度叠加时兜底：阈值接近 0dB、膝点 0、比例高，
+                // 单个音不被压扁，叠三四个也不会破音。
                 try {
                     const limiter = audioCtx.createDynamicsCompressor();
-                    limiter.threshold.value = -6; limiter.knee.value = 6; limiter.ratio.value = 8;
-                    limiter.attack.value = 0.002; limiter.release.value = 0.12;
+                    limiter.threshold.value = -1.5; limiter.knee.value = 0; limiter.ratio.value = 20;
+                    limiter.attack.value = 0.001; limiter.release.value = 0.06;
                     effectNode.connect(limiter); limiter.connect(audioCtx.destination);
                 } catch (e) {
                     effectNode.connect(audioCtx.destination);
                 }
             }
             if (audioCtx.state === 'suspended') audioCtx.resume();
+            // 采样音效：ctx 就绪后拉文件；preloadAll 幂等，重复调用无副作用
+            if (typeof SFX !== 'undefined') { try { SFX.preloadAll(); } catch (e) {} }
         }
 
 // maimai 客串音效：从同目录读取 maimai_hit.wav，只加载一次
@@ -474,10 +481,11 @@ let spinWind = null;     // 转盘风声节点
                     maimaiHitLoading = false;
                     console.warn('[maimai] maimai_hit.wav 加载失败:', err);
                     if (currentHitSoundType === 'maimai') {
-                        currentHitSoundType = 'default';
+                        currentHitSoundType = 'argonpro';
                         const sel = document.getElementById('hitSoundSelect');
-                        sel.value = 'default'; syncCSel(sel); saveLocalProfile(); syncSoundBtn();
-                        updateStatus('maimai_hit.wav 未找到，已回退到 Default');
+                        sel.value = 'argonpro'; syncCSel(sel); saveLocalProfile(); syncSoundBtn();
+                        if (typeof SFX !== 'undefined' && SFX.setPreset) SFX.setPreset('argonpro');
+                        updateStatus('maimai_hit.wav 未找到，已回退到 ArgonPro');
                     }
                 });
         }

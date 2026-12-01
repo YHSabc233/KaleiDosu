@@ -1,4 +1,6 @@
 /* osu!standard 模式适配器：解析、难度参数、场景、推进、布局与统计。 */
+var SLIDE_LOOP_GAIN = 0.18;
+var SLIDE_WHISTLE_GAIN = 0.12;   // 带 whistle 的滑条，滑行时叠一层
 function configureOsuMap(map) {
     const ar = map.difficulty.ApproachRate ?? 5;
     const od = map.difficulty.OverallDifficulty ?? 5;
@@ -31,8 +33,10 @@ function osuStats(map) {
 }
 
 function osuComboOf(map) {
+    // osu! 的连击：圆 1；滑条 = 头 1 + 每 tick 1 + 每次折返 1 + 尾 1
     return (map.hitObjects || []).reduce(function (total, obj) {
-        return total + (obj.kind === 'slider' ? (obj.repeat || 1) + 1 : 1);
+        if (obj.kind !== 'slider') return total + 1;
+        return total + (obj.repeat || 1) + 1 + osuBuildSliderTicks(obj).length;
     }, 0);
 }
 
@@ -49,12 +53,13 @@ function layoutOsuMode(width, height) {
 
 function resetOsuModeState(map) {
     stopSpinWind();
+    if (typeof SFX !== 'undefined' && SFX.stopAllLoops) SFX.stopAllLoops();
     apTarget = null;
     apCursorX = 256;
     apCursorY = 192;
     apSpinAngle = 0;
     hitObjects = map.hitObjects.map(function (obj) {
-        return { ...obj, status: 'active', fadeOutStartTime: 0, hitSoundPlayed: false, soundQueued: false, sliderStarted: false, currentTick: -1, lastTickIdx: -1 };
+        return { ...obj, _tickTimes: null, _nextTick: 0, _comboTick: 0, status: 'active', fadeOutStartTime: 0, hitSoundPlayed: false, soundQueued: false, sliderStarted: false, currentTick: -1, lastTickIdx: -1 };
     });
     breaks = map.breaks || [];
 }
@@ -129,15 +134,24 @@ function updateOsuFrame(now, dt) {
                             }
                             apTarget.currentTick = nextTick;
                         }
-// 段内 tick：每 110ms 一声，靠近折返点跳过
-                        const tickIdx = Math.floor(elapsed / CFG.sliderTickMs);
-                        if (tickIdx > (apTarget.lastTickIdx === undefined ? -1 : apTarget.lastTickIdx)) {
-                            apTarget.lastTickIdx = tickIdx;
-                            const intoSeg = elapsed % apTarget.duration;
-                            if (intoSeg > 70 && intoSeg < apTarget.duration - 70) playSliderTick();
+// 段内 tick：位置按「每段从路径起点算」预生成，与 osu! 的 tick 生成一致
+                        osuPumpSliderTicks(apTarget, now);
+                        // 滑行音：整条滑条持续低音量循环，结束/折返不打断
+                        if (typeof SFX !== 'undefined' && SFX.startLoop) {
+                            SFX.startLoop('normal-sliderslide', { gain: SLIDE_LOOP_GAIN });
+                            // 谱面在这个滑条上标了 whistle（hitsound 位 2）时再叠一层
+                            if (apTarget.hitSound & 2) {
+                                SFX.startLoop('normal-sliderwhistle', { gain: SLIDE_WHISTLE_GAIN });
+                            } else if (SFX.stopLoop) {
+                                SFX.stopLoop('normal-sliderwhistle');
+                            }
                         }
                     } else {
                         playSliderTail();
+                        if (typeof SFX !== 'undefined' && SFX.stopLoop) {
+                            SFX.stopLoop('normal-sliderslide');
+                            SFX.stopLoop('normal-sliderwhistle');
+                        }
                         passOsuObject(apTarget, now);
                         apTarget = null;
                     }
@@ -180,6 +194,90 @@ function updateOsuFrame(now, dt) {
 
 }
 
+// 生成滑条的 tick 时间表：每段都从路径起点按 tickDistance 打点，
+// 靠近末端 velocity*10 的距离内不出 tick，折返段的路径进度要镜像。
+function osuBuildSliderTicks(slider) {
+    if (slider._tickTimes) return slider._tickTimes;
+
+    const sm = (currentMap && currentMap.sliderMultiplier) || 1.4;
+    const tickRate = (currentMap && currentMap.difficulty && currentMap.difficulty.SliderTickRate) || 1;
+    const sv = (Number.isFinite(slider._sv) && slider._sv > 0) ? slider._sv : 1;
+    const length = Math.max(1, Math.min(100000, slider.pixelLength || 0));
+    const spanCount = Math.max(1, slider.repeat || 1);
+    const spanDuration = slider.duration || (slider.endTime - slider.timeMs) / spanCount;
+
+    const velocity = 100 * sm * sv / (slider._beatLen || 500);   // px/ms
+    const tickDistance = Math.max(0, Math.min(length, 100 * sm * sv / tickRate));
+    const minFromEnd = velocity * 10;                            // 末段 10ms 内不打点
+
+    const times = [];
+    if (tickDistance > 0) {
+        for (let span = 0; span < spanCount; span++) {
+            const reversed = span % 2 === 1;
+            const spanStart = slider.timeMs + span * spanDuration;
+            for (let d = tickDistance; d <= length; d += tickDistance) {
+                if (d >= length - minFromEnd) break;
+                const pathProgress = d / length;                  // 每段都从起点量
+                const timeProgress = reversed ? 1 - pathProgress : pathProgress;
+                times.push(spanStart + timeProgress * spanDuration);
+            }
+        }
+    }
+    times.sort((a, b) => a - b);
+    slider._tickTimes = times;
+    return times;
+}
+
+// 提前 60ms 把 tick 排进 audioCtx 时间线，避免落在帧边界上产生抖动
+function osuPumpSliderTicks(slider, now) {
+    const times = osuBuildSliderTicks(slider);
+    if (!times.length) return;
+    if (slider._nextTick === undefined) slider._nextTick = 0;
+    if (slider._comboTick === undefined) slider._comboTick = 0;
+
+    // 跳转后快速对齐到当前时刻
+    while (slider._nextTick < times.length && times[slider._nextTick] < now - 300) slider._nextTick++;
+
+    const horizon = now + audioCompMs + 60;
+    while (slider._nextTick < times.length && times[slider._nextTick] <= horizon) {
+        osuScheduleTick(times[slider._nextTick], now);
+        slider._nextTick++;
+    }
+
+    // 连击在 tick 到点的帧才加（最多滞后一个预排窗口，听感无差别）
+    while (slider._comboTick < times.length && times[slider._comboTick] <= now) {
+        combo++;
+        comboPopAt = now;
+        slider._comboTick++;
+    }
+}
+
+function osuScheduleTick(atMs, now) {
+    if (isDraggingProgress || !audioCtx || !effectNode) return;
+    const due = now + audioCompMs;
+    const when = audioCtx.currentTime + (atMs - due) / (1000 * playRate);
+    const at = Math.max(audioCtx.currentTime, when);
+    if (typeof SFX !== 'undefined' && SFX.play('normal-slidertick', { at: at, jitter: true })) return;
+    playSliderTick();
+}
+
+// 滑条 tick 间隔：osu! 的 tick 间距换算成时间就是 beatLength / SliderTickRate
+function osuSliderTickMs(slider) {
+    const rate = (currentMap && currentMap.difficulty && currentMap.difficulty.SliderTickRate) || 1;
+    const beat = slider._beatLen || (currentMap && currentMap.bpm ? 60000 / currentMap.bpm : 500);
+    return Math.max(30, beat / rate);
+}
+
+// 拖动进度条：滑行音不能延续到新位置
+function beginOsuSeek() {
+    if (typeof SFX !== 'undefined' && SFX.stopAllLoops) SFX.stopAllLoops();
+    // tick 游标作废，由 osuPumpSliderTicks 在新位置附近重新对齐
+    for (let i = 0; i < hitObjects.length; i++) {
+        const o = hitObjects[i];
+        if (o.kind === 'slider') { o._nextTick = 0; o._comboTick = 0; }
+    }
+}
+
 registerMode({
     id: 0,
     key: 'osu',
@@ -187,6 +285,7 @@ registerMode({
     parse: parseOsuStandardText,
     configure: configureOsuMap,
     resetState: resetOsuModeState,
+    beginSeek: beginOsuSeek,
     buildScene: buildOsuScene,
     update: updateOsuFrame,
     render: renderOsuScene,

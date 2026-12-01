@@ -13,9 +13,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.3/pixi.min.js"
             integrity="sha512-o3fAFcbCbTTJRFRNx4vByRZVtdKYF9uklctNjDXrN1JjT00rJxCCyNJSDi35rPBEqzWvYplcHLlEmyW34Ado8A=="
             crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<link rel="stylesheet" href="./css/theme.css?v=0.9.25">
-<link rel="stylesheet" href="./css/layout.css?v=0.9.25">
-<link rel="stylesheet" href="./css/panels.css?v=0.9.25">
+<link rel="stylesheet" href="./css/theme.css?v=0.10.0">
+<link rel="stylesheet" href="./css/layout.css?v=0.10.0">
+<link rel="stylesheet" href="./css/panels.css?v=0.10.0">
 </head>
 
 <body>
@@ -109,8 +109,8 @@
             <div class="config-item"><span class="lb"><svg class="ui-ic"><use href="#i-music"/></svg> 音乐</span> <span class="stepper" data-for="musicVol" data-step="0.1" data-unit="%"><button type="button" data-dir="-1" aria-label="音乐音量减小">−</button><span id="musicVolTxt" class="vol-val">70%</span><button type="button" data-dir="1" aria-label="音乐音量增大">+</button></span><input type="range" id="musicVol" class="vol-hidden" min="0" max="1" step="0.05" value="0.7"></div>
             <div class="config-item"><span class="lb"><svg class="ui-ic"><use href="#i-bell"/></svg> 音效</span> <span class="stepper" data-for="effectVol" data-step="0.1" data-unit="%"><button type="button" data-dir="-1" aria-label="音效音量减小">−</button><span id="effectVolTxt" class="vol-val">70%</span><button type="button" data-dir="1" aria-label="音效音量增大">+</button></span><input type="range" id="effectVol" class="vol-hidden" min="0" max="1" step="0.05" value="0.7"></div>
             <div class="config-item sound-item"><span class="lb"><svg class="ui-ic"><use href="#i-target"/></svg> 击中音</span> <select id="hitSoundSelect">
-                <option value="default">Default</option>
-                <option value="soft">Soft</option>
+                <option value="argonpro">ArgonPro</option>
+                <option value="kaleidosu">KaleiDosu</option>
                 <option value="click">Click</option>
                 <option value="maimai">Maimai</option>
                 <option value="custom">Custom</option>
@@ -291,7 +291,7 @@
             <p class="qr-tip">手机扫码后直接安装；也可以把链接发到手机上打开。</p>
         </div>
         <div class="qr-foot">
-            <a class="qr-dl" id="qrDownload" href="./apk/kaleidosu-latest.apk?v=0.9.25" download>
+            <a class="qr-dl" id="qrDownload" href="./apk/kaleidosu-latest.apk?v=0.10.0" download>
                 <svg class="ui-ic" aria-hidden="true"><use href="#i-download"/></svg>直接下载
             </a>
             <button class="ab-btn" data-qr-close>关闭</button>
@@ -304,7 +304,7 @@
         <div class="ab-head">
             <div class="ab-tit">
                 <h3 id="abTitle">关于</h3>
-                <div class="ab-meta"><span class="ab-ver" id="abVer">v0.9.25</span><span class="ab-date" id="abDate">2026-12-01</span></div>
+                <div class="ab-meta"><span class="ab-ver" id="abVer">v0.10.0</span><span class="ab-date" id="abDate">2026-12-01</span></div>
             </div>
             <a class="ab-gh" id="abGithubBtn" href="https://github.com/YHSabc233/KaleiDosu" target="_blank" rel="noopener noreferrer" title="GitHub 仓库" aria-label="GitHub 仓库">
                 <svg class="gh"><use href="#i-github"/></svg>
@@ -336,7 +336,7 @@
                 <h4>安卓版</h4>
                 <p class="ab-apk-note">网页版已经能用；装成 App 后可以直接打开手机里的谱面，断网也能玩已缓存的谱面。</p>
                 <div class="ab-apk-row">
-                    <a class="ab-apk-btn" id="abApkBtn" href="./apk/kaleidosu-latest.apk?v=0.9.25" download>
+                    <a class="ab-apk-btn" id="abApkBtn" href="./apk/kaleidosu-latest.apk?v=0.10.0" download>
                         <svg class="ui-ic" aria-hidden="true"><use href="#i-download"/></svg>下载安装包
                     </a>
                     <span class="ab-apk-ver" id="abApkVer"></span>
@@ -426,22 +426,23 @@
     </div>
 </div>
 
-    <script src="./js/core.js?v=0.9.25"></script>
-<script src="./js/modes/registry.js?v=0.9.25"></script>
-<script src="./js/beatmap.js?v=0.9.25"></script>
-<script src="./js/data.js?v=0.9.25"></script>
-<script src="./js/render.js?v=0.9.25"></script>
-<script src="./js/modes/osu.js?v=0.9.25"></script>
-<script src="./js/modes/taiko-sr.js?v=0.9.25"></script>
-<script src="./js/modes/taiko.js?v=0.9.25"></script>
-<script src="./js/modes/catch-sr.js?v=0.9.25"></script>
-<script src="./js/modes/catch.js?v=0.9.25"></script>
-<script src="./js/modes/mania-sr.js?v=0.9.25"></script>
-<script src="./js/modes/mania.js?v=0.9.25"></script>
-<script src="./js/app.js?v=0.9.25"></script>
+    <script src="./js/core.js?v=0.10.0"></script>
+<script src="./js/audio-bank.js?v=0.10.0"></script>
+<script src="./js/modes/registry.js?v=0.10.0"></script>
+<script src="./js/beatmap.js?v=0.10.0"></script>
+<script src="./js/data.js?v=0.10.0"></script>
+<script src="./js/render.js?v=0.10.0"></script>
+<script src="./js/modes/osu.js?v=0.10.0"></script>
+<script src="./js/modes/taiko-sr.js?v=0.10.0"></script>
+<script src="./js/modes/taiko.js?v=0.10.0"></script>
+<script src="./js/modes/catch-sr.js?v=0.10.0"></script>
+<script src="./js/modes/catch.js?v=0.10.0"></script>
+<script src="./js/modes/mania-sr.js?v=0.10.0"></script>
+<script src="./js/modes/mania.js?v=0.10.0"></script>
+<script src="./js/app.js?v=0.10.0"></script>
 
 
-<script src="./js/ui-chrome.js?v=0.9.25"></script>
+<script src="./js/ui-chrome.js?v=0.10.0"></script>
 
 </body>
 </html>
