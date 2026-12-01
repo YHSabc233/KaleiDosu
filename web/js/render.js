@@ -30,33 +30,13 @@
             o.start(t); o.stop(t + (opt.stop || dur + 0.01));
         }
 
-        // mask → osu! 皮肤的 normal 组音色；优先级 finish > clap > whistle > normal
-        function normalHitKeyForMask(mask) {
-            if (mask & 4) return 'normal-hitfinish';
-            if (mask & 8) return 'normal-hitclap';
-            if (mask & 2) return 'normal-hitwhistle';
-            return 'normal-hitnormal';
-        }
-
         // 重制音效 (Web Audio 合成)
         // mask：谱面 hitsound 位（1=normal 2=whistle 4=finish 8=clap），用于分层叠加
-        // key：可选，模式可以指定自己的音效（如 taiko 的 don / kat），
-        // 采样包里没有这个 key 时自动落回默认合成音，不影响现有行为。
-        function playHitFeedbackSound(mask, at, key) {
+        function playHitFeedbackSound(mask, at) {
             if (isDraggingProgress || !audioCtx || !effectNode) return;   // 拖动中不发声
             const m = (typeof mask === 'number' && mask > 0) ? mask : 1;
             // at：绝对 ctx 时刻；不传就立即发声（滑动折返、手动触发等路径）
             const base = (at != null && isFinite(at)) ? Math.max(audioCtx.currentTime, at) : audioCtx.currentTime;
-
-            // 采样优先：自定义文件与 maimai 另有分支，这里只管内置音色
-            if (typeof SFX !== 'undefined' && currentHitSoundType !== 'custom') {
-                const sfxKey = key || (currentHitSoundType === 'soft' ? 'soft-hitnormal'
-                    : currentHitSoundType === 'click' ? 'click' : normalHitKeyForMask(m));
-                if (currentHitSoundType !== 'maimai' || !maimaiHitBuffer) {
-                    if (SFX.play(sfxKey, { at: base, jitter: true })) return;
-                }
-            }
-
             if (currentHitSoundType === 'custom' && customHitSoundBuffer) {
                 const src = audioCtx.createBufferSource(); src.buffer = customHitSoundBuffer; src.connect(effectNode); src.start(base); return;
             } else if (currentHitSoundType === 'custom' && customHitSound) return;
@@ -102,7 +82,6 @@
 // 滑条 tick 音：音量远低于打击音
         function playSliderTick() {
             if (isDraggingProgress || !audioCtx || !effectNode) return;
-            if (typeof SFX !== 'undefined' && SFX.play('normal-slidertick', { jitter: true })) return;
             const now = audioCtx.currentTime;
             try {
                 synthTone({ type: 'square', from: 1650, to: 1250, gain: 0.05, dur: 0.03, freqDur: 0.018, stop: 0.035 });
@@ -112,14 +91,6 @@
 // 滑条尾音
         function playSliderTail() {
             if (isDraggingProgress || !audioCtx || !effectNode) return;
-            // osu! 里滑条尾音就是尾部的 hitnormal；用当前音效包自己的，
-            // 免得 ArgonPro 模式下混进 KaleiDosu 的合成尾音
-            if (typeof SFX !== 'undefined') {
-                const tailKey = currentHitSoundType === 'custom' ? null
-                    : currentHitSoundType === 'click' ? 'click' : 'normal-hitnormal';
-                if (tailKey && SFX.play(tailKey, { gain: 0.75, jitter: true })) return;
-            }
-            if (typeof SFX !== 'undefined' && SFX.play('tail')) return;
             const now = audioCtx.currentTime;
             try {
                 synthTone({ type: 'sine', from: 700, to: 330, gain: 0.26, dur: 0.1, freqDur: 0.08, stop: 0.13 });
@@ -828,66 +799,3 @@
             }
             return startAudioTime + (timestamp - startTimeStamp) * playRate + globalOffset - audioCompMs;
         }
-
-        // ================== 四模式共用 HUD ==================
-        // 连击、底部进度条、性能角标：各模式 render 里重复过一遍，统一到这里。
-        function drawSharedOverlay(now, width, height, opts) {
-            const alpha = (opts && opts.comboAlpha != null) ? opts.comboAlpha : 1;
-            pixiCombo.visible = combo >= 2 && !pureMode;
-            pixiCombo.alpha = alpha;
-            if (pixiCombo.visible) {
-                const fs = Math.round(Math.min(height * 0.085, width * 0.065));
-                if (pixiComboNum.style.fontSize !== fs) {
-                    pixiComboNum.style.fontSize = fs;
-                    pixiComboNum.style.strokeThickness = Math.max(3, fs * 0.14);
-                    const fs2 = Math.round(fs * 0.52);
-                    pixiComboX.style.fontSize = fs2;
-                    pixiComboX.style.strokeThickness = Math.max(2, fs2 * 0.14);
-                }
-                pixiComboNum.text = String(combo);
-                pixiComboX.position.set(pixiComboNum.width + fs * 0.04, 0);
-                const pad = Math.round(Math.min(width, height) * 0.016);
-                pixiCombo.position.set(pad, height - pad);
-                const age = Math.max(0, now - comboPopAt);
-                const popOn = !els.comboPop || els.comboPop.checked;
-                pixiCombo.scale.set(popOn ? 1 + 0.22 * Math.exp(-age / 140) : 1);
-            }
-
-            pixiProgress.clear();
-            if (audio && audio.duration) {
-                const p = audio.currentTime / audio.duration;
-                pixiProgress.beginFill(0xffffff, 0.1).drawRect(0, 0, width, 3).endFill();
-                pixiProgress.beginFill(0xff66aa, 1).drawRect(0, 0, width * p, 3).endFill();
-            }
-
-            pixiPerf.visible = showPerf;
-            if (showPerf) {
-                pixiPerf.text = `${displayFps}fps  ${displayMs.toFixed(2)}ms`;
-                pixiPerf.position.set(width - 15, height - 12);
-            }
-        }
-
-        // ================== 出错可见 ==================
-        // 手机上开不了控制台，把致命错误直接摆到画面上，省得只看到黑屏。
-        function installErrorOverlay() {
-            if (window.__dshErrHooked) return;
-            window.__dshErrHooked = true;
-            let shown = 0;
-            const show = (msg, extra) => {
-                if (shown >= 3) return;
-                shown++;
-                const bar = document.createElement('div');
-                bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2147483647;background:#3b0d16;border-bottom:2px solid #ff5a6e;color:#ffd9de;font:12px/1.5 ui-monospace,monospace;padding:8px 10px;white-space:pre-wrap;word-break:break-word';
-                bar.textContent = '[脚本错误] ' + msg + (extra ? '\n' + extra : '');
-                bar.addEventListener('click', () => bar.remove());
-                document.body.appendChild(bar);
-            };
-            window.addEventListener('error', e => {
-                if (e && e.message) show(e.message, e.filename ? e.filename.split('/').pop() + ':' + e.lineno : '');
-            });
-            window.addEventListener('unhandledrejection', e => {
-                const r = e && e.reason;
-                show(r && r.message ? r.message : String(r));
-            });
-        }
-        installErrorOverlay();

@@ -334,11 +334,9 @@ function taikoStarRating(map) {
     }
     function colourValue(dho) {
         var cd = dho.colour, diff = 0;
-        // DiffUtils.Logistic(exponent) = 1 / (1 + e^exponent)：x=0、midpointOffset=exponent
-        function logisticExponent(exp) { return 1 / (1 + Math.exp(exp)); }
-        function patternDifficulty(p) { return 2 * (1 - logisticExponent(p.repetitionInterval * Math.E - 2 * Math.E)); }
-        function altDifficulty(alt) { return logisticExponent(alt.index * Math.E - 2 * Math.E) * patternDifficulty(alt.parent); }
-        function monoDifficulty(ms) { return logisticExponent(ms.index * Math.E - 2 * Math.E) * altDifficulty(ms.parent) * 0.5; }
+        function patternDifficulty(p) { return 2 * (1 - taikoSrLogistic(p.repetitionInterval * Math.E, 2 * Math.E, 1)); }
+        function altDifficulty(alt) { return taikoSrLogistic(alt.index * Math.E, 2 * Math.E, 1) * patternDifficulty(alt.parent); }
+        function monoDifficulty(ms) { return taikoSrLogistic(ms.index * Math.E, 2 * Math.E, 1) * altDifficulty(ms.parent) * 0.5; }
         if (cd.mono && cd.mono.hitObjects[0] === dho) diff += monoDifficulty(cd.mono);
         if (cd.alt && altFirst(cd.alt) === dho) diff += altDifficulty(cd.alt);
         if (cd.pattern && cd.pattern.alternating[0] && altFirst(cd.pattern.alternating[0]) === dho) diff += patternDifficulty(cd.pattern);
@@ -424,6 +422,7 @@ function taikoStarRating(map) {
                 }
                 state.current *= Math.pow(0.4, dho.delta / 1000);
                 var val = staminaValue(dho) * 1.1;
+                if (dho.index < 3000) { makeStamina.valSum = (makeStamina.valSum || 0) + staminaValue(dho); makeStamina.valN = (makeStamina.valN || 0) + 1; }
                 var index = dho.colour.mono ? dho.colour.mono.hitObjects.indexOf(dho) : 0;
                 if (!single) val *= 1 + 0.5 * taikoSrReverseLerp(index, 5, 20);
                 state.current += val;
@@ -521,6 +520,18 @@ function taikoStarRating(map) {
     combined.sort(function (a, b) { return b - a; });
     var difficulty = 0, weight = 1;
     for (var t = 0; t < combined.length; t++) { difficulty += combined[t] * weight; weight *= 0.9; }
+    var dbgStreaks = monoStreaks.map(function (ms) { return ms.hitObjects.length; });
+    var dbgAvail2 = 0, dbgHits = 0;
+    dhos.forEach(function (h) {
+        if (!h.isHit) return;
+        dbgHits++;
+        var pc = previousColourChange(h), nc = nextColourChange(h);
+        if ((pc && h.start - pc.start < 300) || (nc && nc.start - h.start < 300)) dbgAvail2++;
+    });
+    var dbgObjs = staminaSkill.state.objects;
+    var dbgAvg = dbgObjs.reduce(function (a, b) { return a + b; }, 0) / Math.max(1, dbgObjs.length);
+    taikoStarRating.last = { avgVal: makeStamina.valSum / makeStamina.valN, avgStrain: dbgAvg, maxStrain: Math.max.apply(null, dbgObjs), topWeighted: topWeighted, strainBonus: strainLengthBonus, avgMono: dbgStreaks.reduce(function (a, b) { return a + b; }, 0) / Math.max(1, dbgStreaks.length), monoStreaks: dbgStreaks.length, avail2Ratio: dbgAvail2 / Math.max(1, dbgHits),
+        rhythmDiff: rhythmDiff, readingDiff: readingDiff, colourDiff: colourDiff, staminaDiff: staminaDiff, patternMultiplier: patternMultiplier, strainLengthBonus: strainLengthBonus, combined: difficulty, peaks: combined.length, bpm: dhos[0] && dhos[0].effectiveBPM };
     var sr = difficulty * 1.4;
     if (sr <= 0) return 0;
     return 10.43 * Math.log(sr / 8 + 1);

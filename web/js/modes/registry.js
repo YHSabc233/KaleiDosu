@@ -55,8 +55,6 @@ function parseOsuText(text) {
 
 /* 以下为现有调用点的稳定入口；具体渲染/布局交给当前模式。 */
 function buildPixiScene() {
-    // taiko 有自己的特效层，切走时要收掉；其它模式不定义这个函数
-    if (typeof resetTaikoFxLayer === 'function' && (!currentMap || currentMap.mode !== 1)) resetTaikoFxLayer();
     var impl = getModeForMap(currentMap);
     if (impl) impl.buildScene();
 }

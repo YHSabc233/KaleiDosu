@@ -255,7 +255,7 @@ function renderManiaScene(now) {
     renderPixiBackground(w, h);
 
     pixiWorld.visible = true;
-    pixiScreen.visible = true;
+    pixiScreen.visible = false;
     pixiWorld.position.set(viewOffsetX, viewOffsetY);
     pixiWorld.scale.set(viewScale);
 

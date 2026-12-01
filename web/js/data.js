@@ -677,7 +677,6 @@
             document.getElementById('kiai-badge').style.display = 'none';
             combo = 0;
             clearHitBursts();
-            if (typeof SFX !== 'undefined' && SFX.stopAllLoops) SFX.stopAllLoops();
             const mode = getModeForMap(currentMap);
             if (mode) mode.resetState(currentMap);
             els.progress.value = 0; setBtnIcon('pauseBtn', 'pause', '暂停'); document.getElementById('pauseBtn').disabled = true;
@@ -750,9 +749,7 @@ else { showPerf = perfBeforePure; }   // 退出时还原原状态
         function togglePause() {
             if (!gameActive || !audio) return;
             if (!isPaused) {
-                isPaused = true; audio.pause(); stopSpinWind();
-                if (typeof SFX !== 'undefined' && SFX.stopAllLoops) SFX.stopAllLoops();
-                if (videoBlobUrl) els.bgVideo.pause();
+                isPaused = true; audio.pause(); stopSpinWind(); if (videoBlobUrl) els.bgVideo.pause();
                 document.getElementById('game-container').classList.add('paused');
                 setBtnIcon('pauseBtn', 'play', '继续播放');
             } else {

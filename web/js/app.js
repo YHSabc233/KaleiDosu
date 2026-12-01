@@ -272,8 +272,8 @@
                 els.videoEnable.checked = true;
                 document.getElementById('musicVol').value = 0.7; document.getElementById('effectVol').value = 0.7; els.bgDim.value = 0.6; els.offsetMs.value = 0;
                 document.getElementById('musicVolTxt').textContent = "70%"; document.getElementById('effectVolTxt').textContent = "70%"; document.getElementById('bgDimTxt').textContent = "60%"; document.getElementById('offsetMsTxt').textContent = "0ms";
-                document.getElementById('hitSoundSelect').value = 'argonpro'; syncCSel(document.getElementById('hitSoundSelect')); currentHitSoundType = 'argonpro'; syncSoundBtn();
-                if (audio) audio.volume = 0.7; if (effectNode) effectNode.gain.value = 0.7 * EFFECT_GAIN_MAKEUP;
+                document.getElementById('hitSoundSelect').value = 'default'; syncCSel(document.getElementById('hitSoundSelect')); currentHitSoundType = 'default'; syncSoundBtn();
+                if (audio) audio.volume = 0.7; if (effectNode) effectNode.gain.value = 0.7;
                 calculateStorageSize(); updateStatus("设置已恢复默认。"); if (gameActive) resetGameState();
             }
             function clearRecentOnly() {
@@ -318,7 +318,6 @@
             document.getElementById('hitSoundSelect').addEventListener('change', (e) => {
                 currentHitSoundType = e.target.value;
                 syncCSel(e.target);
-                if (typeof SFX !== 'undefined' && SFX.setPreset) SFX.setPreset(currentHitSoundType);
                 if (currentHitSoundType === 'maimai') loadMaimaiHitSound();
                 if (currentHitSoundType === 'custom' && !(customHitSound || customHitSoundBuffer)) {
                     updateStatus('Custom 需要先上传音频，点右侧的按钮');
@@ -329,7 +328,7 @@
                 const val = parseFloat(e.target.value); document.getElementById('musicVolTxt').textContent = Math.round(val * 100) + "%"; if (audio) audio.volume = val; saveLocalProfile();
             });
             document.getElementById('effectVol').addEventListener('input', (e) => {
-                const val = parseFloat(e.target.value); document.getElementById('effectVolTxt').textContent = Math.round(val * 100) + "%"; if (effectNode) effectNode.gain.value = val * EFFECT_GAIN_MAKEUP; saveLocalProfile();
+                const val = parseFloat(e.target.value); document.getElementById('effectVolTxt').textContent = Math.round(val * 100) + "%"; if (effectNode) effectNode.gain.value = val; saveLocalProfile();
             });
             els.offsetMs.addEventListener('input', (e) => {
                 globalOffset = parseFloat(e.target.value); document.getElementById('offsetMsTxt').textContent = globalOffset + "ms"; saveLocalProfile();
@@ -625,15 +624,11 @@ endScrub();   // 键盘不会触发 change/mouseup，需手动收尾
                         infoContent.style.display = isVisible ? 'none' : 'grid'; infoHeader.querySelector('.toggle-icon').textContent = isVisible ? '▼' : '▲';
                     };
                 }
-                const savedRaw = localStorage.getItem('osu_hit_sound_type');
-                // 旧值迁移：default / lazer → ArgonPro，soft（原合成音）→ KaleiDosu
-                const MIGRATE = { 'default': 'argonpro', 'lazer': 'argonpro', 'soft': 'kaleidosu' };
-                const saved = savedRaw ? (MIGRATE[savedRaw] || savedRaw) : null;
-                if (saved && ['argonpro', 'kaleidosu', 'click', 'maimai', 'custom'].includes(saved)) {
+                const saved = localStorage.getItem('osu_hit_sound_type');
+                if (saved && ['default', 'soft', 'click', 'maimai', 'custom'].includes(saved)) {
                     currentHitSoundType = saved;
                     document.getElementById('hitSoundSelect').value = saved;
                     syncCSel(document.getElementById('hitSoundSelect'));
-                    if (typeof SFX !== 'undefined' && SFX.setPreset) SFX.setPreset(saved);
                     if (saved === 'maimai') loadMaimaiHitSound();
                 }
                 const raw = localStorage.getItem(CONFIG_KEY); calculateStorageSize();
