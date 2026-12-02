@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 在线使用
+  - name: 在线使用 / Use it online
     url: https://kaleidosu.yhs233.top
-    about: 打开就能用，不用安装，谱面只在本地解析
-  - name: 更新日志
+    about: 打开就能用，不用安装，谱面只在本地解析 / No install needed; beatmaps are parsed locally on your device
+  - name: 更新日志 / Changelog
     url: https://kaleidosu.yhs233.top/changelog.json
-    about: 看每个版本具体改了什么
-  - name: 用户协议与隐私政策
+    about: 看每个版本具体改了什么 / What changed in each version
+  - name: 用户协议与隐私政策 / Terms & Privacy
     url: https://kaleidosu.yhs233.top/legal
-    about: 数据怎么处理、谱面从哪来
+    about: 数据怎么处理、谱面从哪来 / How data is handled and where beatmaps come from

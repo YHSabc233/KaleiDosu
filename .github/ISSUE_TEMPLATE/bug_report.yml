@@ -1,40 +1,42 @@
-name: Bug 报告
-description: 播放、音画同步、下载、界面或安卓客户端出问题
+name: Bug 报告 / Bug report
+description: 播放、音画同步、下载、界面或安卓客户端出问题 / Playback, audio sync, download, UI or Android app issues
 title: "[Bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        感谢反馈。尽量填完整——**谱面集 ID** 和 **复现步骤** 决定了能不能定位问题。
+        Thanks for the report. Please fill this in as completely as you can — the **beatmap set ID** and **steps to reproduce** are what make a fix possible. You may write in English; the maintainer reads both languages.
+
+        感谢反馈。尽量填完整——**谱面集 ID** 和 **复现步骤** 决定了能不能定位问题。中英文均可。
 
   - type: dropdown
     id: category
     attributes:
-      label: 问题类别
+      label: 问题类别 / Category
       options:
-        - 播放与渲染（物件、滑条、特效显示异常）
-        - 音画同步（打击音或画面与音乐对不上）
-        - 下载与搜索（镜像、谱面 ID、曲名搜索）
-        - 界面布局（按钮、面板、移动端显示）
-        - 安卓客户端（安装、权限、文件选择）
-        - 其他
+        - 播放与渲染 / Playback & rendering (objects, sliders, effects)
+        - 音画同步 / Audio-video sync (hitsounds or visuals off-beat)
+        - 下载与搜索 / Download & search (mirrors, IDs, title search)
+        - 界面布局 / UI layout (buttons, panels, mobile display)
+        - 安卓客户端 / Android app (install, permissions, file picker)
+        - 其他 / Other
     validations:
       required: true
 
   - type: textarea
     id: what-happened
     attributes:
-      label: 发生了什么
-      description: 一句话说明现象
-      placeholder: 播放某张谱面时滑条球会跳到屏幕左上角
+      label: 发生了什么 / What happened
+      description: 一句话说明现象 / Describe the issue in one sentence
+      placeholder: 播放某张谱面时滑条球会跳到屏幕左上角 / e.g. the slider ball jumps to the top-left corner on a certain beatmap
     validations:
       required: true
 
   - type: textarea
     id: steps
     attributes:
-      label: 复现步骤
+      label: 复现步骤 / Steps to reproduce
       value: |
         1.
         2.
@@ -45,43 +47,44 @@ body:
   - type: textarea
     id: expected
     attributes:
-      label: 预期与实际
-      description: 你期望看到什么，实际看到什么
+      label: 预期与实际 / Expected vs actual
+      description: 你期望看到什么，实际看到什么 / What you expected to see, and what actually happened
     validations:
       required: true
 
   - type: dropdown
     id: platform
     attributes:
-      label: 使用环境
+      label: 使用环境 / Platform
       options:
-        - 网页版（kaleidosu.yhs233.top）
-        - 安卓客户端（APK）
-        - 本地运行（源码或 zip）
+        - 网页版 / Web (kaleidosu.yhs233.top)
+        - 安卓客户端 / Android app (APK)
+        - 本地运行 / Self-hosted or local (source or zip)
     validations:
       required: true
 
   - type: input
     id: browser
     attributes:
-      label: 浏览器与系统
-      placeholder: Chrome 131 / Android 14，或 Firefox 133 / Windows 11
+      label: 浏览器与系统 / Browser & OS
+      placeholder: Chrome 131 / Android 14, or Firefox 133 / Windows 11
     validations:
       required: true
 
   - type: input
     id: version
     attributes:
-      label: 版本
-      description: 关于面板或更新日志顶部能看到
-      placeholder: 0.9.10
+      label: 版本 / Version
+      description: 关于面板或更新日志顶部能看到 / Shown in the About panel and at the top of the changelog
+      placeholder: 0.10.0
     validations:
       required: true
 
   - type: input
     id: beatmap
     attributes:
-      label: 谱面集 ID（音画同步、滑条、转盘类问题请填）
+      label: 谱面集 ID / Beatmap set ID
+      description: 音画同步、滑条、转盘类问题请填 / Please fill in for timing, slider or spinner issues
       placeholder: "277421"
     validations:
       required: false
@@ -89,8 +92,8 @@ body:
   - type: input
     id: offset
     attributes:
-      label: 视觉偏移设置（音画同步问题请填）
-      description: 默认 0ms；调过就填调到的值
+      label: 视觉偏移 / Visual offset
+      description: 默认 0ms，调过就填调到的值 / Default is 0 ms; enter the value you set (audio sync issues)
       placeholder: 0ms
     validations:
       required: false
@@ -98,8 +101,8 @@ body:
   - type: textarea
     id: console
     attributes:
-      label: 控制台报错（可选）
-      description: 按 F12 打开开发者工具，切到 Console，只贴红色报错
+      label: 控制台报错 / Console errors
+      description: 可选。按 F12 打开开发者工具，切到 Console，只贴红色报错 / Optional. Open DevTools with F12, switch to Console, paste red errors only
       render: shell
     validations:
       required: false
@@ -107,7 +110,7 @@ body:
   - type: textarea
     id: media
     attributes:
-      label: 截图或录屏（可选）
-      description: 直接拖进来
+      label: 截图或录屏 / Screenshots or recording
+      description: 可选，直接拖进来 / Optional, drag files in directly
     validations:
       required: false
